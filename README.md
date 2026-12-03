@@ -1,133 +1,363 @@
-# Aurelle Nail Lounge — AI Concierge
+# Aurelle Nail Lounge
 
-A salon website project with a Python multi-agent AI concierge prototype for natural customer conversations and appointment inquiries.
+**Full-stack salon website & multi-agent AI concierge**
 
-> **Status:** Prototype. Multi-turn terminal chat is working; actual appointment availability checks, database writes, and confirmation messages are **not yet connected**.
+Aurelle is a portfolio project that combines a polished salon website, a database-backed appointment request API, and a conversational AI prototype built with the OpenAI Agents SDK.
 
-## Repository overview
+![Aurelle Nail Lounge — website hero artwork](public/images/aurelle-hero.png)
 
-This repository currently contains two parts:
+*Actual hero artwork used in the website, not a screenshot of the rendered interface.*
 
-| Directory | Purpose | Technology |
+[Website source](app) · [Booking API](app/api/bookings/route.ts) · [AI engine](agent-engine) · [Local setup](#getting-started)
+
+## Project highlights
+
+- Responsive salon website with a service catalog, gallery, business hours, contact and policy pages.
+- Appointment request form with service, preferred date/time, technician selection, customer contact details and design notes.
+- Server-side booking request validation, unique reference codes and persistent storage using Cloudflare D1 and Drizzle ORM.
+- Python multi-agent concierge with an orchestrator, specialist agents, multi-turn conversation history and error handling.
+- Separate web and AI layers designed for future integration.
+
+## Website UI
+
+The design uses plum and ivory tones, editorial typography, nail photography and clear booking calls to action.
+
+| Screen | Key functionality | Source |
 | --- | --- | --- |
-| Root application (`app/`, `components/`, etc.) | Salon website / web application | Next.js 16, React 19, TypeScript, Tailwind CSS, vinext / Cloudflare tooling |
-| `agent-engine/` | Terminal-based AI concierge prototype | Python, OpenAI Agents SDK, OpenAI API |
+| Home | Hero, service categories, featured prices, studio hours and booking navigation | [Home](app/page.tsx) |
+| Services | Grouped service menu, prices, estimated durations and add-ons | [Services](app/services/page.tsx) |
+| Booking | Appointment request form, loading/error states and reference code | [Booking](app/booking/page.tsx) |
+| Gallery | Nail design inspiration and booking CTA | [Gallery](app/gallery/page.tsx) |
+| Contact | Studio hours and location information (final address/phone pending) | [Contact](app/contact/page.tsx) |
+| Policy | Salon policy information | [Policy](app/policy) |
 
-The AI engine is currently a separate prototype. Do not assume it is already integrated into the web app or a production booking database.
+![Nail design artwork used in the gallery](public/images/aurelle-gallery.png)
 
-## AI concierge
+*Gallery artwork from the actual repository. Rendered desktop/mobile screenshots can be added after running the site locally.*
 
-The concierge uses an **orchestrator** that delegates to specialist agents:
+## Technology stack
+
+| Layer | Technology |
+| --- | --- |
+| Web UI | Next.js 16, React 19, TypeScript, Tailwind CSS 4, Lucide |
+| Web runtime | vinext, Vite, Cloudflare Workers |
+| API | Next.js route handlers |
+| Database | Cloudflare D1 (SQLite), Drizzle ORM |
+| AI | Python, OpenAI Agents SDK, OpenAI API |
+| Configuration | python-dotenv, npm, Wrangler |
+| Version control | Git and GitHub |
+
+## System architecture
+
+```mermaid
+flowchart LR
+    Browser[Customer browser] --> UI[Salon website]
+    UI --> Form[Booking form]
+    Form --> API[POST /api/bookings]
+    API --> ORM[Drizzle ORM]
+    ORM --> DB[(Cloudflare D1)]
+    API --> Form
+    Terminal[Customer terminal] --> Runner[Python Runner]
+    Runner --> O[Orchestrator]
+    O --> R[Receptionist]
+    O --> B[Booking specialist]
+    O --> T[Technician specialist]
+    O -. planned integration .-> API
+```
+
+The website booking API and Python concierge currently run separately. The dashed connection is planned, not implemented.
+
+## Important functions
+
+### 1. Website appointment requests
+
+The [booking form](components/booking-form.tsx) sends JSON to `POST /api/bookings`. The [route handler](app/api/bookings/route.ts) checks required fields and email format, generates a unique reference code, inserts the request through Drizzle and returns HTTP 201 on success.
+
+```mermaid
+sequenceDiagram
+    actor Customer
+    participant UI as Booking form
+    participant API as Booking API
+    participant DB as D1 database
+    Customer->>UI: Select service and enter details
+    UI->>API: POST /api/bookings
+    API->>API: Validate required fields and email
+    alt Valid request
+        API->>DB: Insert booking with requested status
+        DB-->>API: Insert succeeds
+        API-->>UI: 201 + confirmationCode
+        UI-->>Customer: Display request reference
+    else Invalid request
+        API-->>UI: 400 + error
+    else Database error
+        API-->>UI: 500 + error
+    end
+```
+
+The reference code acknowledges a **request**, not a confirmed appointment. Live schedule validation, conflict prevention and actual email delivery are not implemented.
+
+### 2. API example
+
+Use synthetic data only. Replace the port with the one printed by the local server, and choose a future date.
+
+```bash
+curl -X POST http://localhost:5173/api/bookings \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "service": "Gel Manicure",
+    "appointmentDate": "2027-01-09",
+    "appointmentTime": "2:00 PM",
+    "technician": "No preference",
+    "firstName": "Demo",
+    "lastName": "Customer",
+    "email": "demo@example.com",
+    "phone": "202-555-0100",
+    "notes": "Portfolio test"
+  }'
+```
+
+Example successful response (illustrative code):
+
+```json
+{"confirmationCode":"AU-1234ABCD"}
+```
+
+The [database schema](db/schema.ts) stores the request reference, service, preferred date/time, technician, contact information, notes, status and creation timestamp.
+
+### 3. Multi-agent AI concierge
+
+The [orchestrator](agent-engine/salon_agents/orchestrator.py) exposes three specialist agents as callable tools.
+
+| Agent | Responsibility |
+| --- | --- |
+| Orchestrator | Understand intent, coordinate specialists, produce one customer-facing response |
+| Receptionist | Friendly tone, conversational guidance and concise questions |
+| Booking | Interpret services, date/time and missing appointment details |
+| Technician | Interpret technician preferences and scheduling requests |
 
 ```mermaid
 flowchart TD
-    Customer[Customer] --> CLI[Terminal chat · main.py]
-    CLI --> Orchestrator[Orchestrator Agent]
-    Orchestrator --> Receptionist[Receptionist Agent]
-    Orchestrator --> Booking[Booking Agent]
-    Orchestrator --> Technician[Technician Agent]
-    Receptionist --> Orchestrator
-    Booking --> Orchestrator
-    Technician --> Orchestrator
-    Orchestrator --> CLI
-    Orchestrator -. future .-> API[Salon booking API]
-    API -. future .-> DB[(Appointment database)]
+    A[Customer message] --> H[Conversation history]
+    H --> O[Orchestrator]
+    O --> R[Receptionist tool]
+    O --> B[Booking tool]
+    O --> T[Technician tool]
+    R --> O
+    B --> O
+    T --> O
+    O --> F[Final response]
+    F --> H
 ```
 
-- **Orchestrator:** Coordinates a human-friendly conversation, remembers context within the session, and consults specialists.
-- **Receptionist:** Provides a warm, concise salon-receptionist style.
-- **Booking specialist:** Interprets requested services, dates, times and contact details.
-- **Technician specialist:** Handles technician-related requests and preferences.
+**How the chat works, step by step**
 
-### Example conversation
+1. `main.py` loads environment variables and displays a welcome message.
+2. The customer enters a natural-language request.
+3. The message is appended to the session history.
+4. `Runner.run(orchestrator, input=request_history, max_turns=8)` executes the agent.
+5. The orchestrator can call specialists through `Agent.as_tool()` when needed.
+6. The final response is printed and `result.to_input_list()` preserves conversation context for the next turn.
+7. The loop continues until the customer enters `exit`, `quit` or `bye`. Enter `reset` to clear the session.
+
+The receptionist, booking agent and orchestrator explicitly use `gpt-4.1-mini`; the technician agent currently uses the SDK default model. The engine handles API rate-limit and connection errors.
+
+#### Example conversation
 
 ```text
 Aurelle: Hi there! Welcome to Aurelle Nail Lounge.
          How can I help you today?
+
 Customer: I wanna get my nails done.
-Aurelle: Great! Are you thinking about a manicure, pedicure, or maybe a new set?
+Aurelle: Great! Are you thinking about a manicure,
+         pedicure, or maybe a new set?
+
 Customer: Gel manicure Saturday at 2 PM with Nina.
-Aurelle: [Collects any remaining information and discusses the request.]
+Aurelle: [Understands the service, time and technician
+         and collects remaining information.]
 ```
 
-**Important:** The assistant may currently sound overly formal or say that it will check availability later, even though no live availability-checking tool is connected. Treat any such response as **unverified**, not an appointment confirmation.
+This illustrates the current terminal prototype. The model can still make unsupported promises about checking availability later; no live availability tool or automatic confirmation is connected. The following is the intended production workflow:
 
-## Run the website locally
+```mermaid
+flowchart TD
+    A[Identify booking intent] --> B[Collect service and preferred date/time]
+    B --> C[Check backend availability]
+    C --> D{Available?}
+    D -->|No| E[Offer alternative times]
+    E --> C
+    D -->|Yes| F[Collect contact details]
+    F --> G[Review request]
+    G --> H{Explicit confirmation?}
+    H -->|Edit| B
+    H -->|Yes| I[Save booking transaction]
+    I --> J[Send confirmation]
+```
 
-Requirements: Node.js **22.13+** and npm.
+## Getting started
+
+### Prerequisites
+
+- Git
+- Node.js 22.13 or later and npm
+- Python 3 with support for the pinned requirements (the original local demo used Python 3.14)
+- OpenAI API key with available API credits, only for the AI engine
+
+### Step 1 — Clone the repository
 
 ```bash
+git clone https://github.com/sophieLe256/Aruelle-Nail-Louge.git
+cd Aruelle-Nail-Louge
+```
+
+### Step 2 — Install website dependencies
+
+```bash
+node -v
 npm ci
+```
+
+If using nvm on macOS/Linux and your Node version is too old:
+
+```bash
+nvm install 22
+nvm use 22
+```
+
+### Step 3 — Start the website
+
+```bash
 npm run dev
 ```
 
-Open the local URL displayed in the terminal. The available scripts also include `npm run build`, `npm run start`, and `npm run lint`. Local deployment and database setup may require additional Cloudflare configuration.
+Open the URL printed in the terminal (the portable development profile normally starts at http://localhost:5173).
 
-## Run the AI concierge locally
+Navigate to `/services`, `/booking`, `/gallery` and `/contact` to explore the interface.
 
-Requirements: Python (use a compatible version for the pinned dependencies), an OpenAI API key with available credits, and the files under `agent-engine/`.
+### Step 4 — Configure local database storage
+
+Browsing the site does not require an OpenAI key. Saving appointment requests requires a D1 binding named `DB` and an applied schema migration.
+
+For a standalone local Worker preview, configure the D1 binding in the hosting/build environment, then build:
+
+```bash
+npm run build
+```
+
+If the build generates `dist/server/wrangler.json` with the DB binding, apply the existing migration:
+
+```bash
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_natural_wendigo.sql
+```
+
+Then preview the built Worker:
+
+```bash
+npm start
+```
+
+Use the URL printed by Wrangler. Hosting-specific configuration may be required; if the DB binding is missing, see [db/index.ts](db/index.ts). Do not apply local test migrations to a production database.
+
+### Step 5 — Set up the AI concierge
+
+Open a second terminal in the cloned repository:
 
 ```bash
 cd agent-engine
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
+cp .env.example .env
 ```
 
-Create `agent-engine/.env`:
+On Windows PowerShell, use `.venv\Scripts\Activate.ps1` and `Copy-Item .env.example .env` instead of the macOS/Linux activation and copy commands.
+
+Open `.env` in your editor and set:
 
 ```dotenv
 OPENAI_API_KEY=your_api_key_here
 ```
 
-Then run:
+Obtain a key from [OpenAI Platform](https://platform.openai.com/api-keys). API billing is separate from ChatGPT subscriptions. The example file also contains a placeholder `BACKEND_URL`; it is not used to connect the current CLI to the website.
+
+### Step 6 — Run and test the AI chat
 
 ```bash
 python main.py
 ```
 
-Type `reset` to start another conversation or `exit` to quit. The prototype uses `gpt-4.1-mini` for its agents. API requests incur usage charges; ChatGPT subscriptions do not include API credits.
+Try these messages:
 
-## Intended booking workflow
+| Input | What to observe |
+| --- | --- |
+| Hi | Friendly greeting |
+| I want to get my nails done | Clarifying service question |
+| Gel manicure Saturday at 2 PM with Nina | Extraction of several preferences from one message |
+| Actually, Sunday works better | Context retention and preference changes |
+| reset | Start a fresh conversation |
+| exit | Close the CLI |
 
-```mermaid
-flowchart TD
-    A[Understand request] --> B[Collect service and preferred date/time]
-    B --> C[Check real availability]
-    C --> D{Available?}
-    D -->|No| E[Offer alternatives]
-    E --> C
-    D -->|Yes| F[Collect contact details]
-    F --> G[Review appointment details]
-    G --> H{Customer confirms?}
-    H -->|No / edit| B
-    H -->|Yes| I[Create appointment in backend]
-    I --> J[Send confirmation]
+If you receive HTTP 429 with an insufficient-credit message, check API billing. If imports fail, verify the virtual environment and installed dependencies.
+
+### Step 7 — Build and quality checks
+
+From the repository root:
+
+```bash
+npm run lint
+npm run build
 ```
 
-This is the **target behavior**, not a currently completed end-to-end feature. The production workflow should use deterministic checks for availability, prices, confirmation and booking writes rather than trusting the language model alone.
+The AI engine has a tests directory scaffold but no verified automated test suite yet. Manual conversation testing is currently the primary validation method.
 
-## Roadmap
+## Project structure
 
-- [x] Orchestrator and specialist-agent Python modules
-- [x] Multi-turn terminal conversation
-- [x] Basic receptionist voice and prompts
-- [ ] Confirm specialist delegation with tests / traces
-- [ ] Connect structured booking state and workflow engine
-- [ ] Integrate actual services, prices, technician schedules and availability
-- [ ] Prevent double-booking and require explicit customer confirmation
-- [ ] Connect the concierge to the website
-- [ ] Add email/SMS confirmations, secure storage and customer privacy controls
-- [ ] Add CI, automated tests and production deployment
+```text
+Aruelle-Nail-Louge/
+├── app/
+│   ├── api/bookings/route.ts
+│   ├── booking/
+│   ├── services/
+│   ├── gallery/
+│   ├── contact/
+│   ├── policy/
+│   └── page.tsx
+├── components/
+│   ├── booking-form.tsx
+│   ├── site-header.tsx
+│   └── site-footer.tsx
+├── lib/                  # Shared salon data
+├── db/                   # D1 connection and Drizzle schema
+├── drizzle/              # SQL migrations
+├── public/images/        # Website artwork
+├── agent-engine/
+│   ├── salon_agents/     # Orchestrator and specialist agents
+│   ├── tools/            # Future backend tool scaffolding
+│   ├── workflows/        # Workflow scaffolding
+│   ├── tests/
+│   ├── main.py
+│   ├── requirements.txt
+│   └── .env.example
+├── package.json
+└── README.md
+```
 
-## Safety and configuration
+## Implementation status & roadmap
 
-- Keep `.env`, API keys, database credentials and session data out of Git.
-- Do not use real customer phone numbers or email addresses in sample conversations, tests or commits.
-- Avoid logging private contact information in production.
-- Never tell customers an appointment is booked until the backend has saved it successfully.
-- Add authentication, authorization, rate limiting, privacy controls and transactional conflict checking before production use.
+- [x] Salon website and navigation
+- [x] Booking form and request API implementation
+- [x] D1 schema and migration
+- [x] Multi-agent CLI and session conversation history
+- [ ] Verify fresh-clone setup and end-to-end database execution
+- [ ] Add desktop/mobile UI screenshots and live demo link
+- [ ] Connect AI chat to the website through a server-side API
+- [ ] Implement structured booking state, real availability checks and transactional conflict prevention
+- [ ] Implement rescheduling, cancellation and email/SMS confirmations
+- [ ] Add automated tests, CI and production security controls
 
-## Development note
+## Security and privacy
 
-The repository name is currently `Aruelle-Nail-Louge`; the customer-facing brand is **Aurelle Nail Lounge**.
+Keep API keys and database credentials in ignored environment files. Use fictional customer details in demos. Never expose OpenAI credentials in browser code. Production use requires authentication/authorization where appropriate, rate limiting, stricter request validation, private customer-data handling and reliable booking confirmation logic.
+
+## Engineering focus
+
+This project demonstrates full-stack web development, REST-style API design, relational data modeling, asynchronous Python programming, multi-agent orchestration and conversational UX. It is an evolving portfolio project rather than a production salon system.
