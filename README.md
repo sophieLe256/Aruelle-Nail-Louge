@@ -5,13 +5,19 @@
 Aurelle is a portfolio project that combines a polished salon website, a database-backed appointment request API, and a conversational AI prototype built with the OpenAI Agents SDK.
 
 <p align="center">
-  <img src="docs/images/aurelle-home-mobile.jpg" alt="Aurelle Nail Lounge mobile homepage showing the hero, service categories, and nail design section" width="310" />
-  &nbsp;&nbsp;
-  <img src="docs/images/aurelle-services-mobile.jpg" alt="Aurelle Nail Lounge mobile homepage showing studio favorites, prices, hours, and footer" width="310" />
+  <img src="docs/images/aurelle-home-desktop.jpg" alt="Aurelle Nail Lounge desktop homepage with luxury nail salon hero, navigation, and booking calls to action" width="100%" />
 </p>
 
 <p align="center">
-  <sub>Actual responsive homepage captured from the running application at <code>localhost:5173</code>.</sub>
+  <sub>Desktop homepage — premium brand presentation, service discovery, and direct booking calls to action.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/images/aurelle-booking-desktop.jpg" alt="Aurelle Nail Lounge desktop appointment form with service, date, time, technician, and customer fields" width="100%" />
+</p>
+
+<p align="center">
+  <sub>Appointment workflow — customers choose a service, preferred date and time, technician, contact details, and design notes.</sub>
 </p>
 
 [Website source](app) · [Booking API](app/api/bookings/route.ts) · [AI engine](agent-engine) · [Local setup](#getting-started)
@@ -37,7 +43,7 @@ The homepage guides a guest through the complete discovery flow:
 3. **Trust and positioning** — sanitation, consultation and personalized-design standards.
 4. **Pricing preview** — popular services with clear starting prices.
 5. **Conversion** — studio hours and a second appointment CTA.
-6. **Mobile navigation** — compact menu and touch-friendly content hierarchy.
+6. **Responsive navigation** — clear desktop navigation with a compact, touch-friendly mobile menu.
 
 | Screen | Key functionality | Source |
 | --- | --- | --- |
@@ -372,7 +378,7 @@ Aruelle-Nail-Louge/
 - [x] D1 schema and migration
 - [x] Multi-agent CLI and session conversation history
 - [ ] Verify fresh-clone setup and end-to-end database execution
-- [x] Add real mobile UI screenshots from the running application
+- [x] Add real desktop UI screenshots from the running application
 - [ ] Add a public live demo link
 - [ ] Connect AI chat to the website through a server-side API
 - [ ] Implement structured booking state, real availability checks and transactional conflict prevention
