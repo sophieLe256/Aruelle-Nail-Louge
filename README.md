@@ -4,9 +4,15 @@
 
 Aurelle is a portfolio project that combines a polished salon website, a database-backed appointment request API, and a conversational AI prototype built with the OpenAI Agents SDK.
 
-![Aurelle Nail Lounge — website hero artwork](public/images/aurelle-hero.png)
+<p align="center">
+  <img src="docs/images/aurelle-home-mobile.jpg" alt="Aurelle Nail Lounge mobile homepage showing the hero, service categories, and nail design section" width="310" />
+  &nbsp;&nbsp;
+  <img src="docs/images/aurelle-services-mobile.jpg" alt="Aurelle Nail Lounge mobile homepage showing studio favorites, prices, hours, and footer" width="310" />
+</p>
 
-*Actual hero artwork used in the website, not a screenshot of the rendered interface.*
+<p align="center">
+  <sub>Actual responsive homepage captured from the running application at <code>localhost:5173</code>.</sub>
+</p>
 
 [Website source](app) · [Booking API](app/api/bookings/route.ts) · [AI engine](agent-engine) · [Local setup](#getting-started)
 
@@ -20,7 +26,18 @@ Aurelle is a portfolio project that combines a polished salon website, a databas
 
 ## Website UI
 
-The design uses plum and ivory tones, editorial typography, nail photography and clear booking calls to action.
+The responsive customer experience uses plum and ivory tones, editorial typography, original salon artwork and clear booking calls to action. The screenshots above show the real application—not a design mockup.
+
+### Homepage experience
+
+The homepage guides a guest through the complete discovery flow:
+
+1. **Brand introduction** — premium hero treatment and immediate booking CTA.
+2. **Service discovery** — manicure, enhancement and pedicure categories.
+3. **Trust and positioning** — sanitation, consultation and personalized-design standards.
+4. **Pricing preview** — popular services with clear starting prices.
+5. **Conversion** — studio hours and a second appointment CTA.
+6. **Mobile navigation** — compact menu and touch-friendly content hierarchy.
 
 | Screen | Key functionality | Source |
 | --- | --- | --- |
@@ -31,9 +48,16 @@ The design uses plum and ivory tones, editorial typography, nail photography and
 | Contact | Studio hours and location information (final address/phone pending) | [Contact](app/contact/page.tsx) |
 | Policy | Salon policy information | [Policy](app/policy) |
 
-![Nail design artwork used in the gallery](public/images/aurelle-gallery.png)
+### Functional flow
 
-*Gallery artwork from the actual repository. Rendered desktop/mobile screenshots can be added after running the site locally.*
+| User action | Application behavior |
+| --- | --- |
+| Browse services | Reads the centralized salon catalog and presents grouped services, descriptions, durations and prices |
+| Request an appointment | Collects service, date/time, technician preference, contact details and design notes |
+| Submit booking | Sends JSON to the server-side booking route for validation and persistence |
+| Receive reference | Returns a unique `AU-XXXXXXXX` request code and displays success/error state in the UI |
+| Explore the salon | Provides gallery, contact, business-hours and policy pages through responsive navigation |
+| Start an AI conversation | Routes messages through the Python orchestrator to receptionist, booking or technician specialists |
 
 ## Technology stack
 
@@ -348,7 +372,8 @@ Aruelle-Nail-Louge/
 - [x] D1 schema and migration
 - [x] Multi-agent CLI and session conversation history
 - [ ] Verify fresh-clone setup and end-to-end database execution
-- [ ] Add desktop/mobile UI screenshots and live demo link
+- [x] Add real mobile UI screenshots from the running application
+- [ ] Add a public live demo link
 - [ ] Connect AI chat to the website through a server-side API
 - [ ] Implement structured booking state, real availability checks and transactional conflict prevention
 - [ ] Implement rescheduling, cancellation and email/SMS confirmations
