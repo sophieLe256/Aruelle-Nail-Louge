@@ -21,16 +21,21 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Prepare CI hosting configuration
+        run: |
+          mkdir -p .openai
+          printf '{"d1":"DB","r2":null}\n' > .openai/hosting.json
 
       - name: Lint
         run: npm run lint
