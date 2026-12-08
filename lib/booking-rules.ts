@@ -1,5 +1,7 @@
 import { services } from "@/lib/site-data";
 
+export const TECHNICIANS = ["Nina", "Mia", "Linh", "Jenny"] as const;
+
 export const BOOKING_TIME_SLOTS = {
   weekday: ["9:30 AM", "11:00 AM", "12:30 PM", "2:00 PM", "3:30 PM", "5:00 PM"],
   saturday: ["9:30 AM", "11:00 AM", "12:30 PM", "2:00 PM", "3:30 PM", "5:00 PM"],
@@ -7,6 +9,12 @@ export const BOOKING_TIME_SLOTS = {
 } as const;
 
 const SALON_TIME_ZONE = "America/Chicago";
+
+export type BookingForAvailability = {
+  service: string;
+  appointmentTime: string;
+  technician: string | null;
+};
 
 export function getService(serviceLabel: string) {
   return services.find(({ title, price }) => `${title} — ${price}` === serviceLabel);
@@ -22,6 +30,29 @@ export function getAvailableTimeSlots(appointmentDate: string): readonly string[
   return BOOKING_TIME_SLOTS.weekday;
 }
 
+export function calculateAvailableTimeSlots(
+  appointmentDate: string,
+  serviceLabel: string,
+  technician: string,
+  existingBookings: BookingForAvailability[],
+) {
+  return getAvailableTimeSlots(appointmentDate).filter((appointmentTime) => {
+    const requestedInterval = getBookingInterval(serviceLabel, appointmentTime);
+    if (!requestedInterval) return false;
+
+    const overlappingBookings = existingBookings.filter((booking) => {
+      const existingInterval = getBookingInterval(booking.service, booking.appointmentTime);
+      return existingInterval && intervalsOverlap(requestedInterval, existingInterval);
+    });
+
+    if (technician === "No preference") {
+      return overlappingBookings.length < TECHNICIANS.length;
+    }
+
+    return !overlappingBookings.some((booking) => booking.technician === technician);
+  });
+}
+
 export function isPastBookingDate(appointmentDate: string) {
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: SALON_TIME_ZONE,
@@ -31,6 +62,10 @@ export function isPastBookingDate(appointmentDate: string) {
   }).format(new Date());
 
   return appointmentDate < today;
+}
+
+export function isValidTechnician(technician: string) {
+  return technician === "No preference" || TECHNICIANS.some((name) => name === technician);
 }
 
 export function getBookingInterval(serviceLabel: string, appointmentTime: string) {
