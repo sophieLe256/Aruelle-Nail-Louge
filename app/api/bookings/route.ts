@@ -3,11 +3,11 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { bookings } from "@/db/schema";
 import {
+  calculateAvailableTimeSlots,
   getAvailableTimeSlots,
-  getBookingInterval,
   getService,
-  intervalsOverlap,
   isPastBookingDate,
+  isValidTechnician,
 } from "@/lib/booking-rules";
 
 const REQUIRED_FIELDS = [
@@ -23,35 +23,36 @@ const REQUIRED_FIELDS = [
 export async function POST(request: Request) {
   try {
     const body = await request.json() as Record<string, string>;
-    const validationError = validateRequest(body);
+    const technician = body.technician?.trim() || "No preference";
+    const validationError = validateRequest(body, technician);
     if (validationError) {
       return NextResponse.json({ error: validationError }, { status: 400 });
     }
 
-    const technician = body.technician?.trim() || "No preference";
-    const requestedInterval = getBookingInterval(body.service, body.appointmentTime)!;
+    const existingBookings = await getDb()
+      .select({
+        service: bookings.service,
+        appointmentTime: bookings.appointmentTime,
+        technician: bookings.technician,
+      })
+      .from(bookings)
+      .where(and(
+        eq(bookings.appointmentDate, body.appointmentDate),
+        notInArray(bookings.status, ["cancelled", "no-show"]),
+      ));
 
-    if (technician !== "No preference") {
-      const existingBookings = await getDb()
-        .select({ service: bookings.service, appointmentTime: bookings.appointmentTime })
-        .from(bookings)
-        .where(and(
-          eq(bookings.appointmentDate, body.appointmentDate),
-          eq(bookings.technician, technician),
-          notInArray(bookings.status, ["cancelled", "no-show"]),
-        ));
+    const availableTimes = calculateAvailableTimeSlots(
+      body.appointmentDate,
+      body.service,
+      technician,
+      existingBookings,
+    );
 
-      const hasConflict = existingBookings.some((booking) => {
-        const existingInterval = getBookingInterval(booking.service, booking.appointmentTime);
-        return existingInterval && intervalsOverlap(requestedInterval, existingInterval);
-      });
-
-      if (hasConflict) {
-        return NextResponse.json(
-          { error: `${technician} is unavailable at that time. Please choose another time or technician.` },
-          { status: 409 },
-        );
-      }
+    if (!availableTimes.some((time) => time === body.appointmentTime)) {
+      return NextResponse.json(
+        { error: "That time is no longer available. Please choose another time." },
+        { status: 409 },
+      );
     }
 
     const code = `AU-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
@@ -79,13 +80,14 @@ export async function POST(request: Request) {
   }
 }
 
-function validateRequest(body: Record<string, string>) {
+function validateRequest(body: Record<string, string>, technician: string) {
   for (const key of REQUIRED_FIELDS) {
     if (!body[key]?.trim()) return `Please complete ${key}.`;
   }
 
   if (!/^\S+@\S+\.\S+$/.test(body.email)) return "Please enter a valid email.";
   if (!getService(body.service)) return "Please select a valid service.";
+  if (!isValidTechnician(technician)) return "Please select a valid technician.";
   if (isPastBookingDate(body.appointmentDate)) return "Please select a future appointment date.";
 
   const validTimes = getAvailableTimeSlots(body.appointmentDate);

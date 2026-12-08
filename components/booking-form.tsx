@@ -1,3 +1,213 @@
 "use client";
-import { FormEvent, useState } from "react";import { services } from "@/lib/site-data";
-export function BookingForm(){const [state,setState]=useState<{loading?:boolean;code?:string;error?:string}>({});async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();setState({loading:true});const form=e.currentTarget;const data=Object.fromEntries(new FormData(form));try{const res=await fetch("/api/bookings",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(data)});const json=await res.json() as {confirmationCode?:string;error?:string};if(!res.ok)throw new Error(json.error||"Unable to send request.");setState({code:json.confirmationCode});form.reset()}catch(err){setState({error:err instanceof Error?err.message:"Unable to send request."})}}return <form className="form" onSubmit={submit}>{state.code&&<div className="success"><strong>Appointment requested.</strong><br/>Your confirmation number is <b>{state.code}</b>. The salon will contact you to confirm.</div>}{state.error&&<div className="error">{state.error}</div>}<div className="field full"><label htmlFor="service">Service</label><select id="service" name="service" required defaultValue=""><option value="" disabled>Select a service</option>{services.map(s=><option key={s.title}>{s.title} — {s.price}</option>)}</select></div><div className="field"><label htmlFor="appointmentDate">Preferred date</label><input type="date" id="appointmentDate" name="appointmentDate" required min={new Date().toISOString().slice(0,10)}/></div><div className="field"><label htmlFor="appointmentTime">Preferred time</label><select id="appointmentTime" name="appointmentTime" required defaultValue=""><option value="" disabled>Select a time</option>{["9:30 AM","11:00 AM","12:30 PM","2:00 PM","3:30 PM","5:00 PM"].map(t=><option key={t}>{t}</option>)}</select></div><div className="field full"><label htmlFor="technician">Preferred technician</label><select id="technician" name="technician"><option>No preference</option><option>Nina</option><option>Mia</option><option>Linh</option><option>Jenny</option></select></div><div className="field"><label htmlFor="firstName">First name</label><input id="firstName" name="firstName" required autoComplete="given-name"/></div><div className="field"><label htmlFor="lastName">Last name</label><input id="lastName" name="lastName" required autoComplete="family-name"/></div><div className="field"><label htmlFor="email">Email</label><input type="email" id="email" name="email" required autoComplete="email"/></div><div className="field"><label htmlFor="phone">Phone</label><input type="tel" id="phone" name="phone" required autoComplete="tel"/></div><div className="field full"><label htmlFor="notes">Notes or design ideas</label><textarea id="notes" name="notes" placeholder="Tell us about removal, nail art, or anything we should know."/></div><p className="form-note">Submitting this form requests an appointment. Your time is confirmed after the salon contacts you.</p><button className="button" disabled={state.loading}>{state.loading?"Sending…":"Request appointment"}</button></form>}
+
+import { FormEvent, useEffect, useState } from "react";
+import { TECHNICIANS } from "@/lib/booking-rules";
+import { services } from "@/lib/site-data";
+
+type SubmitState = {
+  loading?: boolean;
+  code?: string;
+  error?: string;
+};
+
+type AvailabilityState = {
+  loading: boolean;
+  times: string[];
+  error?: string;
+};
+
+const DEFAULT_AVAILABILITY: AvailabilityState = { loading: false, times: [] };
+
+export function BookingForm() {
+  const [submitState, setSubmitState] = useState<SubmitState>({});
+  const [service, setService] = useState("");
+  const [appointmentDate, setAppointmentDate] = useState("");
+  const [appointmentTime, setAppointmentTime] = useState("");
+  const [technician, setTechnician] = useState("No preference");
+  const [availability, setAvailability] = useState<AvailabilityState>(DEFAULT_AVAILABILITY);
+  const [availabilityVersion, setAvailabilityVersion] = useState(0);
+
+  useEffect(() => {
+    if (!service || !appointmentDate) {
+      setAvailability(DEFAULT_AVAILABILITY);
+      setAppointmentTime("");
+      return;
+    }
+
+    const controller = new AbortController();
+    const params = new URLSearchParams({
+      date: appointmentDate,
+      service,
+      technician,
+    });
+
+    setAvailability({ loading: true, times: [] });
+    setAppointmentTime("");
+
+    fetch(`/api/availability?${params.toString()}`, { signal: controller.signal })
+      .then(async (response) => {
+        const json = await response.json() as { availableTimes?: string[]; error?: string };
+        if (!response.ok) throw new Error(json.error || "Unable to load available times.");
+        setAvailability({ loading: false, times: json.availableTimes || [] });
+      })
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        setAvailability({
+          loading: false,
+          times: [],
+          error: error instanceof Error ? error.message : "Unable to load available times.",
+        });
+      });
+
+    return () => controller.abort();
+  }, [service, appointmentDate, technician, availabilityVersion]);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSubmitState({ loading: true });
+    const form = event.currentTarget;
+    const data = Object.fromEntries(new FormData(form));
+
+    try {
+      const response = await fetch("/api/bookings", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      const json = await response.json() as { confirmationCode?: string; error?: string };
+      if (!response.ok) {
+        if (response.status === 409) {
+          setAppointmentTime("");
+          setAvailabilityVersion((version) => version + 1);
+        }
+        throw new Error(json.error || "Unable to send request.");
+      }
+
+      setSubmitState({ code: json.confirmationCode });
+      form.reset();
+      setService("");
+      setAppointmentDate("");
+      setAppointmentTime("");
+      setTechnician("No preference");
+      setAvailability(DEFAULT_AVAILABILITY);
+    } catch (error) {
+      setSubmitState({
+        error: error instanceof Error ? error.message : "Unable to send request.",
+      });
+    }
+  }
+
+  const canSelectTime = Boolean(service && appointmentDate && !availability.loading);
+
+  return (
+    <form className="form" onSubmit={submit}>
+      {submitState.code && (
+        <div className="success">
+          <strong>Appointment requested.</strong><br />
+          Your confirmation number is <b>{submitState.code}</b>. The salon will contact you to confirm.
+        </div>
+      )}
+      {submitState.error && <div className="error">{submitState.error}</div>}
+
+      <div className="field full">
+        <label htmlFor="service">Service</label>
+        <select
+          id="service"
+          name="service"
+          required
+          value={service}
+          onChange={(event) => setService(event.target.value)}
+        >
+          <option value="" disabled>Select a service</option>
+          {services.map((item) => (
+            <option key={item.title} value={`${item.title} — ${item.price}`}>
+              {item.title} — {item.price} · {item.time}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="field">
+        <label htmlFor="appointmentDate">Preferred date</label>
+        <input
+          type="date"
+          id="appointmentDate"
+          name="appointmentDate"
+          required
+          min={new Date().toLocaleDateString("en-CA")}
+          value={appointmentDate}
+          onChange={(event) => setAppointmentDate(event.target.value)}
+        />
+      </div>
+
+      <div className="field">
+        <label htmlFor="appointmentTime">Available time</label>
+        <select
+          id="appointmentTime"
+          name="appointmentTime"
+          required
+          value={appointmentTime}
+          disabled={!canSelectTime || availability.times.length === 0}
+          onChange={(event) => setAppointmentTime(event.target.value)}
+        >
+          <option value="" disabled>
+            {availability.loading
+              ? "Checking availability…"
+              : !service || !appointmentDate
+                ? "Choose service and date first"
+                : availability.times.length === 0
+                  ? "No times available"
+                  : "Select an available time"}
+          </option>
+          {availability.times.map((time) => <option key={time}>{time}</option>)}
+        </select>
+        {availability.error && <small className="field-error">{availability.error}</small>}
+      </div>
+
+      <div className="field full">
+        <label htmlFor="technician">Preferred technician</label>
+        <select
+          id="technician"
+          name="technician"
+          value={technician}
+          onChange={(event) => setTechnician(event.target.value)}
+        >
+          <option>No preference</option>
+          {TECHNICIANS.map((name) => <option key={name}>{name}</option>)}
+        </select>
+      </div>
+
+      <div className="field">
+        <label htmlFor="firstName">First name</label>
+        <input id="firstName" name="firstName" required autoComplete="given-name" />
+      </div>
+      <div className="field">
+        <label htmlFor="lastName">Last name</label>
+        <input id="lastName" name="lastName" required autoComplete="family-name" />
+      </div>
+      <div className="field">
+        <label htmlFor="email">Email</label>
+        <input type="email" id="email" name="email" required autoComplete="email" />
+      </div>
+      <div className="field">
+        <label htmlFor="phone">Phone</label>
+        <input type="tel" id="phone" name="phone" required autoComplete="tel" />
+      </div>
+      <div className="field full">
+        <label htmlFor="notes">Notes or design ideas</label>
+        <textarea
+          id="notes"
+          name="notes"
+          placeholder="Tell us about removal, nail art, or anything we should know."
+        />
+      </div>
+
+      <p className="form-note">
+        Available times update from the live booking calendar. Your appointment is confirmed after the salon contacts you.
+      </p>
+      <button className="button" disabled={submitState.loading || !appointmentTime}>
+        {submitState.loading ? "Sending…" : "Request appointment"}
+      </button>
+    </form>
+  );
+}
