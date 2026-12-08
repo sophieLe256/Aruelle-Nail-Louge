@@ -29,8 +29,6 @@ export function BookingForm() {
 
   useEffect(() => {
     if (!service || !appointmentDate) {
-      setAvailability(DEFAULT_AVAILABILITY);
-      setAppointmentTime("");
       return;
     }
 
@@ -40,9 +38,6 @@ export function BookingForm() {
       service,
       technician,
     });
-
-    setAvailability({ loading: true, times: [] });
-    setAppointmentTime("");
 
     fetch(`/api/availability?${params.toString()}`, { signal: controller.signal })
       .then(async (response) => {
@@ -78,6 +73,7 @@ export function BookingForm() {
       if (!response.ok) {
         if (response.status === 409) {
           setAppointmentTime("");
+          setAvailability({ loading: true, times: [] });
           setAvailabilityVersion((version) => version + 1);
         }
         throw new Error(json.error || "Unable to send request.");
@@ -116,7 +112,16 @@ export function BookingForm() {
           name="service"
           required
           value={service}
-          onChange={(event) => setService(event.target.value)}
+          onChange={(event) => {
+            const nextService = event.target.value;
+            setService(nextService);
+            setAppointmentTime("");
+            setAvailability(
+              nextService && appointmentDate
+                ? { loading: true, times: [] }
+                : DEFAULT_AVAILABILITY,
+            );
+          }}
         >
           <option value="" disabled>Select a service</option>
           {services.map((item) => (
@@ -136,7 +141,16 @@ export function BookingForm() {
           required
           min={new Date().toLocaleDateString("en-CA")}
           value={appointmentDate}
-          onChange={(event) => setAppointmentDate(event.target.value)}
+          onChange={(event) => {
+            const nextDate = event.target.value;
+            setAppointmentDate(nextDate);
+            setAppointmentTime("");
+            setAvailability(
+              service && nextDate
+                ? { loading: true, times: [] }
+                : DEFAULT_AVAILABILITY,
+            );
+          }}
         />
       </div>
 
@@ -170,7 +184,13 @@ export function BookingForm() {
           id="technician"
           name="technician"
           value={technician}
-          onChange={(event) => setTechnician(event.target.value)}
+          onChange={(event) => {
+            setTechnician(event.target.value);
+            setAppointmentTime("");
+            if (service && appointmentDate) {
+              setAvailability({ loading: true, times: [] });
+            }
+          }}
         >
           <option>No preference</option>
           {TECHNICIANS.map((name) => <option key={name}>{name}</option>)}
