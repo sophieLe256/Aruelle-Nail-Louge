@@ -9,32 +9,21 @@ import {
   isPastBookingDate,
   isValidTechnician,
 } from "@/lib/booking-rules";
+import { createManagementToken, hashManagementToken } from "@/lib/management-token";
 
 const REQUIRED_FIELDS = [
-  "service",
-  "appointmentDate",
-  "appointmentTime",
-  "firstName",
-  "lastName",
-  "email",
-  "phone",
+  "service", "appointmentDate", "appointmentTime", "firstName", "lastName", "email", "phone",
 ] as const;
 
 export async function POST(request: Request) {
   try {
     const body = await request.json() as Record<string, string>;
     const technician = body.technician?.trim() || "No preference";
-    const validationError = validateRequest(body, technician);
-    if (validationError) {
-      return NextResponse.json({ error: validationError }, { status: 400 });
-    }
+    const validationError = validateBookingRequest(body, technician);
+    if (validationError) return NextResponse.json({ error: validationError }, { status: 400 });
 
     const existingBookings = await getDb()
-      .select({
-        service: bookings.service,
-        appointmentTime: bookings.appointmentTime,
-        technician: bookings.technician,
-      })
+      .select({ service: bookings.service, appointmentTime: bookings.appointmentTime, technician: bookings.technician })
       .from(bookings)
       .where(and(
         eq(bookings.appointmentDate, body.appointmentDate),
@@ -42,22 +31,23 @@ export async function POST(request: Request) {
       ));
 
     const availableTimes = calculateAvailableTimeSlots(
-      body.appointmentDate,
-      body.service,
-      technician,
-      existingBookings,
+      body.appointmentDate, body.service, technician, existingBookings,
     );
-
-    if (!availableTimes.some((time) => time === body.appointmentTime)) {
+    if (!availableTimes.includes(body.appointmentTime)) {
       return NextResponse.json(
         { error: "That time is no longer available. Please choose another time." },
         { status: 409 },
       );
     }
 
-    const code = `AU-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+    const confirmationCode = `AU-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+    const managementToken = createManagementToken();
+    const managementTokenHash = await hashManagementToken(managementToken);
+    const now = new Date().toISOString();
+
     await getDb().insert(bookings).values({
-      confirmationCode: code,
+      confirmationCode,
+      managementTokenHash,
       service: body.service,
       appointmentDate: body.appointmentDate,
       appointmentTime: body.appointmentTime,
@@ -67,33 +57,30 @@ export async function POST(request: Request) {
       email: body.email.trim().toLowerCase(),
       phone: body.phone.trim(),
       notes: body.notes?.trim() || null,
-      createdAt: new Date().toISOString(),
+      createdAt: now,
+      updatedAt: now,
     });
 
-    return NextResponse.json({ confirmationCode: code }, { status: 201 });
+    return NextResponse.json({
+      confirmationCode,
+      manageUrl: `/appointment/manage?code=${encodeURIComponent(confirmationCode)}&token=${encodeURIComponent(managementToken)}`,
+    }, { status: 201 });
   } catch (error) {
     console.error(error);
-    return NextResponse.json(
-      { error: "We could not save your request. Please try again." },
-      { status: 500 },
-    );
+    return NextResponse.json({ error: "We could not save your request. Please try again." }, { status: 500 });
   }
 }
 
-function validateRequest(body: Record<string, string>, technician: string) {
+export function validateBookingRequest(body: Record<string, string>, technician: string) {
   for (const key of REQUIRED_FIELDS) {
     if (!body[key]?.trim()) return `Please complete ${key}.`;
   }
-
   if (!/^\S+@\S+\.\S+$/.test(body.email)) return "Please enter a valid email.";
   if (!getService(body.service)) return "Please select a valid service.";
   if (!isValidTechnician(technician)) return "Please select a valid technician.";
   if (isPastBookingDate(body.appointmentDate)) return "Please select a future appointment date.";
-
-  const validTimes = getAvailableTimeSlots(body.appointmentDate);
-  if (!validTimes.some((time) => time === body.appointmentTime)) {
+  if (!getAvailableTimeSlots(body.appointmentDate).includes(body.appointmentTime)) {
     return "Please select a time during salon hours.";
   }
-
   return null;
 }
