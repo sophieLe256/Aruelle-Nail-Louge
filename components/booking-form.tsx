@@ -7,6 +7,7 @@ import { services } from "@/lib/site-data";
 type SubmitState = {
   loading?: boolean;
   code?: string;
+  manageUrl?: string;
   error?: string;
 };
 
@@ -87,7 +88,7 @@ export function BookingForm() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(data),
       });
-      const json = await response.json() as { confirmationCode?: string; error?: string };
+      const json = await response.json() as { confirmationCode?: string; manageUrl?: string; error?: string };
       if (!response.ok) {
         if (response.status === 409) {
           setAppointmentTime("");
@@ -101,7 +102,7 @@ export function BookingForm() {
         throw new Error(json.error || "Unable to send request.");
       }
 
-      setSubmitState({ code: json.confirmationCode });
+      setSubmitState({ code: json.confirmationCode, manageUrl: json.manageUrl });
       form.reset();
       setService("");
       setAppointmentDate("");
@@ -122,7 +123,7 @@ export function BookingForm() {
       {submitState.code && (
         <div className="success">
           <strong>Appointment requested.</strong><br />
-          Your confirmation number is <b>{submitState.code}</b>. The salon will contact you to confirm.
+          Your confirmation number is <b>{submitState.code}</b>. The salon will contact you to confirm.\n          {submitState.manageUrl && (<> <a href={submitState.manageUrl}>Manage this appointment</a>.</>)}
         </div>
       )}
       {submitState.error && <div className="error">{submitState.error}</div>}
