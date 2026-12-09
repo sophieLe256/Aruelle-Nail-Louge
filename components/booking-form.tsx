@@ -13,10 +13,15 @@ type SubmitState = {
 type AvailabilityState = {
   loading: boolean;
   times: string[];
+  techniciansByTime: Record<string, string[]>;
   error?: string;
 };
 
-const DEFAULT_AVAILABILITY: AvailabilityState = { loading: false, times: [] };
+const DEFAULT_AVAILABILITY: AvailabilityState = {
+  loading: false,
+  times: [],
+  techniciansByTime: {},
+};
 
 export function BookingForm() {
   const [submitState, setSubmitState] = useState<SubmitState>({});
@@ -41,15 +46,28 @@ export function BookingForm() {
 
     fetch(`/api/availability?${params.toString()}`, { signal: controller.signal })
       .then(async (response) => {
-        const json = await response.json() as { availableTimes?: string[]; error?: string };
+        const json = await response.json() as {
+          availableTimes?: string[];
+          availableTechniciansByTime?: Record<string, string[]>;
+          error?: string;
+        };
         if (!response.ok) throw new Error(json.error || "Unable to load available times.");
-        setAvailability({ loading: false, times: json.availableTimes || [] });
+        const times = json.availableTimes || [];
+        setAvailability({
+          loading: false,
+          times,
+          techniciansByTime: json.availableTechniciansByTime || {},
+        });
+        setAppointmentTime((currentTime) => (
+          currentTime && times.includes(currentTime) ? currentTime : ""
+        ));
       })
       .catch((error: unknown) => {
         if (error instanceof DOMException && error.name === "AbortError") return;
         setAvailability({
           loading: false,
           times: [],
+          techniciansByTime: {},
           error: error instanceof Error ? error.message : "Unable to load available times.",
         });
       });
@@ -73,7 +91,11 @@ export function BookingForm() {
       if (!response.ok) {
         if (response.status === 409) {
           setAppointmentTime("");
-          setAvailability({ loading: true, times: [] });
+          setAvailability({
+            loading: true,
+            times: [],
+            techniciansByTime: {},
+          });
           setAvailabilityVersion((version) => version + 1);
         }
         throw new Error(json.error || "Unable to send request.");
@@ -118,7 +140,7 @@ export function BookingForm() {
             setAppointmentTime("");
             setAvailability(
               nextService && appointmentDate
-                ? { loading: true, times: [] }
+                ? { loading: true, times: [], techniciansByTime: {} }
                 : DEFAULT_AVAILABILITY,
             );
           }}
@@ -147,7 +169,7 @@ export function BookingForm() {
             setAppointmentTime("");
             setAvailability(
               service && nextDate
-                ? { loading: true, times: [] }
+                ? { loading: true, times: [], techniciansByTime: {} }
                 : DEFAULT_AVAILABILITY,
             );
           }}
@@ -175,6 +197,13 @@ export function BookingForm() {
           </option>
           {availability.times.map((time) => <option key={time}>{time}</option>)}
         </select>
+        {appointmentTime && (
+          <small className="field-availability">
+            Available technicians: {
+              availability.techniciansByTime[appointmentTime]?.join(", ") || "None"
+            }
+          </small>
+        )}
         {availability.error && <small className="field-error">{availability.error}</small>}
       </div>
 
@@ -186,9 +215,12 @@ export function BookingForm() {
           value={technician}
           onChange={(event) => {
             setTechnician(event.target.value);
-            setAppointmentTime("");
             if (service && appointmentDate) {
-              setAvailability({ loading: true, times: [] });
+              setAvailability((current) => ({
+                ...current,
+                loading: true,
+                error: undefined,
+              }));
             }
           }}
         >

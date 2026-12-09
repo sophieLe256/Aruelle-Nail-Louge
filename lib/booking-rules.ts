@@ -40,17 +40,50 @@ export function calculateAvailableTimeSlots(
     const requestedInterval = getBookingInterval(serviceLabel, appointmentTime);
     if (!requestedInterval) return false;
 
-    const overlappingBookings = existingBookings.filter((booking) => {
+    if (technician === "No preference") {
+      return getAvailableTechniciansForTime(
+        serviceLabel,
+        appointmentTime,
+        existingBookings,
+      ).length > 0;
+    }
+
+    return !existingBookings.some((booking) => {
+      if (booking.technician !== technician) return false;
       const existingInterval = getBookingInterval(booking.service, booking.appointmentTime);
       return existingInterval && intervalsOverlap(requestedInterval, existingInterval);
     });
-
-    if (technician === "No preference") {
-      return overlappingBookings.length < TECHNICIANS.length;
-    }
-
-    return !overlappingBookings.some((booking) => booking.technician === technician);
   });
+}
+
+export function getAvailableTechniciansForTime(
+  serviceLabel: string,
+  appointmentTime: string,
+  existingBookings: BookingForAvailability[],
+) {
+  const requestedInterval = getBookingInterval(serviceLabel, appointmentTime);
+  if (!requestedInterval) return [];
+
+  const overlappingBookings = existingBookings.filter((booking) => {
+    const existingInterval = getBookingInterval(booking.service, booking.appointmentTime);
+    return existingInterval && intervalsOverlap(requestedInterval, existingInterval);
+  });
+  const busyTechnicians = new Set(
+    overlappingBookings
+      .map((booking) => booking.technician)
+      .filter((name): name is string => Boolean(name && name !== "No preference")),
+  );
+  const unassignedBookings = overlappingBookings.filter(
+    (booking) => !booking.technician || booking.technician === "No preference",
+  ).length;
+  const techniciansWithoutAssignedConflicts = TECHNICIANS.filter(
+    (name) => !busyTechnicians.has(name),
+  );
+
+  return techniciansWithoutAssignedConflicts.slice(
+    0,
+    Math.max(0, techniciansWithoutAssignedConflicts.length - unassignedBookings),
+  );
 }
 
 export function isPastBookingDate(appointmentDate: string) {

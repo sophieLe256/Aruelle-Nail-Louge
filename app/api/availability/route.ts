@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import { bookings } from "@/db/schema";
 import {
   calculateAvailableTimeSlots,
+  getAvailableTechniciansForTime,
   getService,
   isPastBookingDate,
   isValidTechnician,
@@ -47,8 +48,20 @@ export async function GET(request: Request) {
       technician,
       existingBookings,
     );
+    const availableTechniciansByTime = Object.fromEntries(
+      availableTimes.map((time) => [
+        time,
+        getAvailableTechniciansForTime(service, time, existingBookings),
+      ]),
+    );
 
-    return NextResponse.json({ date: appointmentDate, service, technician, availableTimes });
+    return NextResponse.json({
+      date: appointmentDate,
+      service,
+      technician,
+      availableTimes,
+      availableTechniciansByTime,
+    });
   } catch (error) {
     console.error(error);
     return NextResponse.json(
