@@ -11,6 +11,8 @@ import {
 } from "@/lib/booking-rules";
 import { createManagementToken, hashManagementToken } from "@/lib/management-token";
 
+import { FIRST_VISIT_OFFER } from "@/lib/first-visit-offer";
+
 const REQUIRED_FIELDS = [
   "service", "appointmentDate", "appointmentTime", "firstName", "lastName", "email", "phone",
 ] as const;
@@ -56,7 +58,10 @@ export async function POST(request: Request) {
       lastName: body.lastName.trim(),
       email: body.email.trim().toLowerCase(),
       phone: body.phone.trim(),
-      notes: body.notes?.trim() || null,
+      notes: [
+        body.offer === FIRST_VISIT_OFFER.code ? FIRST_VISIT_OFFER.bookingNote : "",
+        body.notes?.trim(),
+      ].filter(Boolean).join("\n") || null,
       createdAt: now,
       updatedAt: now,
     });
