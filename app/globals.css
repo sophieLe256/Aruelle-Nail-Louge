@@ -25,3 +25,22 @@ body:has(.first-visit-dialog[open]){overflow:hidden}
 .first-visit-booking p{margin:.45rem 0 0;font-size:.84rem;line-height:1.45}
 .first-visit-dialog :focus-visible,.first-visit-trigger:focus-visible,.first-visit-booking :focus-visible{outline:2px solid var(--wine);outline-offset:3px}
 @media(max-width:580px){.first-visit-dialog[open]{grid-template-columns:1fr}.first-visit-visual{height:clamp(76px,18dvh,144px)}.first-visit-content{padding:2.8rem 1.2rem 1.35rem}.first-visit-content h2{font-size:clamp(2.35rem,10vw,3.2rem)}}
+
+/* Illustrated service menu */
+.illustrated-menu{max-width:1260px;padding-top:2.5rem}
+.menu-jumps{display:flex;flex-wrap:wrap;gap:.65rem;margin:0 0 2.25rem}
+.menu-jumps a{display:inline-flex;align-items:center;min-height:44px;padding:.55rem .95rem;border:1px solid var(--line);color:var(--wine);font-size:.86rem;font-weight:700}
+.menu-jumps a:hover{background:var(--ivory)}
+.illustrated-menu-group{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:clamp(1.5rem,5vw,4.5rem);padding:2.7rem 0;border-top:1px solid var(--line);scroll-margin-top:1rem}
+.menu-category-image{position:relative;aspect-ratio:4/3;overflow:hidden;background:var(--ivory);margin-bottom:1.25rem}
+.menu-category-image img{object-fit:cover}
+.menu-category h2{font-size:clamp(2rem,4vw,3.3rem);margin:0 0 .7rem}
+.menu-category p{color:#6d6069;line-height:1.65;margin:0}
+.menu-items .service-item:first-child{padding-top:0}
+.menu-items .service-item p{line-height:1.55;margin:.45rem 0 0}
+.menu-items .service-item p strong{color:var(--ink)}
+.menu-items .service-meta{white-space:nowrap}
+.menu-tier{display:inline-block;margin-bottom:.45rem;padding:.15rem .5rem;background:var(--ivory);color:var(--wine);font-size:.7rem;font-weight:700;letter-spacing:.11em;text-transform:uppercase}
+.menu-booking-callout{display:flex;align-items:center;flex-wrap:wrap;gap:1rem;margin-top:1rem;padding:1.5rem;background:var(--ivory)}
+.menu-booking-callout p{flex-basis:100%;margin:0;font-family:Georgia,serif;font-size:1.35rem}
+@media(max-width:760px){.illustrated-menu-group{grid-template-columns:1fr;gap:1.35rem;padding:2rem 0}.menu-category-image{aspect-ratio:16/10}}
