@@ -36,6 +36,7 @@ jobs:
       AURELLE_D1_NAME: ${{ vars.CF_D1_NAME }}
       AURELLE_D1_ID: ${{ vars.CF_D1_ID }}
       AURELLE_BASE_URL: ${{ vars.AURELLE_BASE_URL }}
+      AURELLE_DEPLOY_TARGET: ${{ inputs.target || 'production' }}
       AURELLE_RELEASE: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - uses: actions/checkout@v5

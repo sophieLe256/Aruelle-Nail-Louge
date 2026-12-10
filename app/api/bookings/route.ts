@@ -1,3 +1,4 @@
+import { env } from "cloudflare:workers";
 import { and, eq, notInArray } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
@@ -10,6 +11,7 @@ import {
   isValidTechnician,
 } from "@/lib/booking-rules";
 import { createManagementToken, hashManagementToken } from "@/lib/management-token";
+import { sendBookingRequestReceipt } from "@/lib/booking-email";
 
 import { FIRST_VISIT_OFFER } from "@/lib/first-visit-offer";
 
@@ -45,6 +47,8 @@ export async function POST(request: Request) {
     const confirmationCode = `AU-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
     const managementToken = createManagementToken();
     const managementTokenHash = await hashManagementToken(managementToken);
+    const manageUrl = `/appointment/manage?code=${encodeURIComponent(confirmationCode)}&token=${encodeURIComponent(managementToken)}`;
+    const email = body.email.trim().toLowerCase();
     const now = new Date().toISOString();
 
     await getDb().insert(bookings).values({
@@ -56,7 +60,7 @@ export async function POST(request: Request) {
       technician,
       firstName: body.firstName.trim(),
       lastName: body.lastName.trim(),
-      email: body.email.trim().toLowerCase(),
+      email,
       phone: body.phone.trim(),
       notes: [
         body.offer === FIRST_VISIT_OFFER.code ? FIRST_VISIT_OFFER.bookingNote : "",
@@ -66,10 +70,21 @@ export async function POST(request: Request) {
       updatedAt: now,
     });
 
-    return NextResponse.json({
-      confirmationCode,
-      manageUrl: `/appointment/manage?code=${encodeURIComponent(confirmationCode)}&token=${encodeURIComponent(managementToken)}`,
-    }, { status: 201 });
+    const receiptAccepted = await sendBookingRequestReceipt(env as typeof env & {
+      AURELLE_BOOKING_EMAIL_ORIGIN?: string;
+      BOOKING_EMAIL_TEST_RECIPIENT?: string;
+      RESEND_API_KEY?: string;
+    }, {
+      email, confirmationCode, manageUrl, technician,
+      service: body.service,
+      appointmentDate: body.appointmentDate,
+      appointmentTime: body.appointmentTime,
+    });
+
+    return NextResponse.json({ confirmationCode, manageUrl, receiptAccepted }, {
+      status: 201,
+      headers: { "Cache-Control": "no-store" },
+    });
   } catch (error) {
     console.error(error);
     return NextResponse.json({ error: "We could not save your request. Please try again." }, { status: 500 });

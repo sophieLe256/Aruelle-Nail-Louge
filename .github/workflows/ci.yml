@@ -43,6 +43,9 @@ jobs:
       - name: Type-check
         run: npm run typecheck
 
+      - name: Test preview booking receipts
+        run: node --experimental-strip-types --test scripts/test-booking-email.mjs
+
       - name: Production build
         run: npm run build
 

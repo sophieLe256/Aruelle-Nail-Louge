@@ -22,4 +22,13 @@ The workflow builds and dry-runs the Worker, applies pending SQL files from `dri
 
 If a migration fails, the deploy stops. Keep migrations backward-compatible: rolling back Worker code does not roll back D1. Do not reset a database to fix a failed health check.
 
+## Test appointment-request emails on Preview
+
+1. Create a **Sending access** API key in [Resend](https://resend.com/api-keys). This preview uses `onboarding@resend.dev`, which can only email the address associated with your Resend account. You do not need to buy or verify a domain for this test.
+2. In **Cloudflare → Workers & Pages → aurelle-preview → Settings → Variables and Secrets**, add two **Secret** bindings: `RESEND_API_KEY` (the API key) and `BOOKING_EMAIL_TEST_RECIPIENT` (the exact email address associated with your Resend account). Keep the key out of GitHub, source code, and screenshots.
+3. Deploy `main` to **preview** using GitHub Actions. The workflow supplies the trusted public origin for the email link. It does not enable this integration for production.
+4. Make a **new** preview booking using synthetic appointment details and the allowed email. Look for **Appointment request received** in the inbox or spam folder. Open the private link and verify it shows that appointment as requested. Previous bookings do not send retroactive receipts.
+
+Bookings still save if the email is disabled, rejected, or times out; the success message still provides the private manage link. For rejected sends, check Resend activity and Worker logs (the application logs only the provider status, not guest details or links). A receipt is not a salon approval. Salon approval emails, third-party recipients, and delivery retries are not enabled by this preview integration.
+
 [Cloudflare's GitHub Actions guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) · [D1 migration commands](https://developers.cloudflare.com/workers/wrangler/commands/d1/).
