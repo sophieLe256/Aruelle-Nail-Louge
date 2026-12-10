@@ -25,6 +25,13 @@ const categories = [
     image: "/images/aurelle-burgundy-set.webp",
     alt: "Deep burgundy almond-shaped nails with a thin gold accent",
   },
+  {
+    id: "waxing",
+    title: "Waxing",
+    intro: "Request an eyebrow, upper lip, or chin wax. Times are estimates; the salon will confirm pricing and staff availability before your visit.",
+    image: null,
+    alt: "",
+  },
 ] as const;
 
 const finishingTouches = [
@@ -53,9 +60,11 @@ export default function Services() {
           {categories.map(({ id, title, intro, image, alt }) => (
             <section className="illustrated-menu-group" id={id} key={id} aria-labelledby={`${id}-title`}>
               <div className="menu-category">
-                <div className="menu-category-image">
-                  <Image src={image} alt={alt} fill sizes="(max-width: 760px) 90vw, 36vw" />
-                </div>
+                {image && (
+                  <div className="menu-category-image">
+                    <Image src={image} alt={alt} fill sizes="(max-width: 760px) 90vw, 36vw" />
+                  </div>
+                )}
                 <h2 id={`${id}-title`}>{title}</h2>
                 <p>{intro}</p>
               </div>
@@ -95,6 +104,7 @@ export default function Services() {
             <p>Want more ideas before you decide?</p>
             <Link className="button" href="/booking">Book a service</Link>
             <Link className="text-link" href="/gallery">See the gallery</Link>
+            <Link className="text-link" href="/blog/foot-care-guide">Read the foot care guide</Link>
           </div>
         </div>
       </main>

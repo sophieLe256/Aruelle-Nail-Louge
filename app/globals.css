@@ -44,3 +44,21 @@ body:has(.first-visit-dialog[open]){overflow:hidden}
 .menu-booking-callout{display:flex;align-items:center;flex-wrap:wrap;gap:1rem;margin-top:1rem;padding:1.5rem;background:var(--ivory)}
 .menu-booking-callout p{flex-basis:100%;margin:0;font-family:Georgia,serif;font-size:1.35rem}
 @media(max-width:760px){.illustrated-menu-group{grid-template-columns:1fr;gap:1.35rem;padding:2rem 0}.menu-category-image{aspect-ratio:16/10}}
+
+/* Aurelle journal */
+.blog-list,.blog-article{max-width:1100px;margin:auto;padding:clamp(2.5rem,7vw,5.5rem) 5vw}
+.blog-card{display:grid;grid-template-columns:1fr 1fr;background:var(--ivory)}
+.blog-card img{width:100%;height:100%;min-height:260px;object-fit:cover}
+.blog-card>div{align-self:center;padding:clamp(1.4rem,4vw,3.5rem)}
+.blog-card h2{font-size:clamp(2rem,3.5vw,3.25rem);margin:.5rem 0 1rem}
+.blog-card p:not(.eyebrow),.blog-article p,.blog-article li,.blog-tiers dd{color:#675963;line-height:1.7}
+.blog-back{margin-bottom:1.5rem}
+.blog-article{max-width:900px}
+.blog-cover{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;margin-bottom:2rem}
+.blog-article h2{font-size:clamp(1.8rem,3.7vw,2.8rem);margin:2.2rem 0 .75rem}
+.blog-article ul{list-style:disc;padding-left:1.35rem}
+.blog-article li+li{margin-top:.5rem}
+.blog-tiers>div{border-top:1px solid var(--line);padding:.9rem 0}
+.blog-tiers dt{font-weight:700;color:var(--wine)}
+.blog-tiers dd{margin:.22rem 0 0}
+@media(max-width:760px){.blog-card{grid-template-columns:1fr}.blog-card img{min-height:0;aspect-ratio:16/10}}
