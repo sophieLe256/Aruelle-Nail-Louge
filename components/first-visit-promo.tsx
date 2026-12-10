@@ -8,6 +8,7 @@ const STORAGE_KEY = "aurelle:first-visit-offer:seen:v1";
 
 export function FirstVisitPromo() {
   const dialog = useRef<HTMLDialogElement>(null);
+  const openedManually = useRef(false);
 
   useEffect(() => {
     const modal = dialog.current;
@@ -19,7 +20,7 @@ export function FirstVisitPromo() {
       return;
     }
     const timeout = window.setTimeout(() => {
-      if (!modal.open && !document.querySelector("dialog[open]")) {
+      if (!openedManually.current && !modal.open && !document.querySelector("dialog[open]")) {
         modal.showModal();
         try { window.sessionStorage.setItem(STORAGE_KEY, "1"); } catch { /* optional */ }
       }
@@ -29,6 +30,7 @@ export function FirstVisitPromo() {
 
   function openOffer() {
     if (dialog.current && !dialog.current.open) {
+      openedManually.current = true;
       dialog.current.showModal();
       try { window.sessionStorage.setItem(STORAGE_KEY, "1"); } catch { /* optional */ }
     }
