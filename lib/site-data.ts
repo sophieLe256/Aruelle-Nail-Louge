@@ -1,13 +1,13 @@
 export const services = [
-  { group: "Manicures", title: "Signature Manicure", price: "$28", time: "35 min", description: "Shaping, cuticle care, massage, and polish." },
-  { group: "Manicures", title: "Gel Manicure", price: "$42", time: "50 min", description: "Long-wear color with a glossy, chip-resistant finish." },
-  { group: "Manicures", title: "Builder Gel", price: "$58", time: "70 min", description: "A strengthening overlay with a refined natural look." },
-  { group: "Pedicures", title: "Essential Pedicure", price: "$40", time: "45 min", description: "A polished reset with exfoliation and massage." },
-  { group: "Pedicures", title: "Botanical Spa", price: "$55", time: "60 min", description: "Herbal soak, smoothing treatment, and extended massage." },
-  { group: "Pedicures", title: "Luxe Ritual", price: "$72", time: "75 min", description: "Hot towels, mask, massage, and your choice of polish." },
-  { group: "Enhancements", title: "Acrylic Full Set", price: "$60+", time: "80 min", description: "Custom length and shape with a flawless finish." },
-  { group: "Enhancements", title: "Gel-X Full Set", price: "$68+", time: "80 min", description: "Lightweight soft-gel extensions with seamless structure." },
-  { group: "Enhancements", title: "Dip Powder", price: "$50+", time: "60 min", description: "Durable color with added strength and no curing lamp." },
+  { group: "Manicures", title: "Signature Manicure", price: "$28", time: "35 min", description: "Shaping, cuticle care, massage, and polish.", includes: "Nail shaping, cuticle care, a hand massage, and regular polish.", bestFor: "An everyday tidy-up or a fresh classic color." },
+  { group: "Manicures", title: "Gel Manicure", price: "$42", time: "50 min", description: "Long-wear color with a glossy, chip-resistant finish.", includes: "Nail shaping and cuticle care, followed by cured gel color and a glossy top coat.", bestFor: "A chip-resistant finish when you want color to last longer than regular polish." },
+  { group: "Manicures", title: "Builder Gel", price: "$58", time: "70 min", description: "A strengthening overlay with a refined natural look.", includes: "A structured gel overlay applied over your natural nails for added support.", bestFor: "Keeping your natural length while adding a little more structure." },
+  { group: "Pedicures", title: "Essential Pedicure", price: "$40", time: "45 min", description: "A polished reset with exfoliation and massage.", includes: "Nail shaping, cuticle care, light exfoliation, a short foot massage, and regular polish.", bestFor: "Regular upkeep when you want clean, polished toes without a longer spa treatment.", tier: "Classic" },
+  { group: "Pedicures", title: "Botanical Spa", price: "$55", time: "60 min", description: "Herbal soak, smoothing treatment, and extended massage.", includes: "The classic nail care and polish, with an herbal soak, a smoothing treatment, and a longer massage.", bestFor: "Extra time for exfoliation, smoothing, and massage.", tier: "Deluxe" },
+  { group: "Pedicures", title: "Luxe Ritual", price: "$72", time: "75 min", description: "Hot towels, mask, massage, and your choice of polish.", includes: "Nail care and polish, plus a conditioning mask, warm towel wraps, and massage.", bestFor: "The most unhurried option if you want the mask and warm-towel treatment.", tier: "Luxe" },
+  { group: "Enhancements", title: "Acrylic Full Set", price: "$60+", time: "80 min", description: "Custom length and shape with a flawless finish.", includes: "A sculpted acrylic extension set with your chosen length and shape.", bestFor: "A structured set with defined length and shape." },
+  { group: "Enhancements", title: "Gel-X Full Set", price: "$68+", time: "80 min", description: "Lightweight soft-gel extensions with seamless structure.", includes: "Full-coverage soft-gel tips applied to extend the nails with a lightweight feel.", bestFor: "A full set of extensions with a smooth, even shape." },
+  { group: "Enhancements", title: "Dip Powder", price: "$50+", time: "60 min", description: "Durable color with added strength and no curing lamp.", includes: "Layered colored powder and activator for a durable finish without a curing lamp.", bestFor: "Color and added structure on natural nails." },
 ];
 export const nav = [["Home", "/"], ["Services", "/services"], ["Gallery", "/gallery"], ["Contact", "/contact"]] as const;
 export const hours = [["Monday – Friday", "9:30 AM – 7:00 PM"], ["Saturday", "9:00 AM – 6:00 PM"], ["Sunday", "11:00 AM – 5:00 PM"]];
