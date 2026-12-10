@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { TECHNICIANS } from "@/lib/booking-rules";
+import { FIRST_VISIT_OFFER } from "@/lib/first-visit-offer";
 import { services } from "@/lib/site-data";
 
 type SubmitState = {
@@ -24,7 +25,7 @@ const DEFAULT_AVAILABILITY: AvailabilityState = {
   techniciansByTime: {},
 };
 
-export function BookingForm() {
+export function BookingForm({ firstVisitOffer = false }: { firstVisitOffer?: boolean }) {
   const [submitState, setSubmitState] = useState<SubmitState>({});
   const [service, setService] = useState("");
   const [appointmentDate, setAppointmentDate] = useState("");
@@ -128,6 +129,15 @@ export function BookingForm() {
       )}
       {submitState.error && <div className="error">{submitState.error}</div>}
 
+      {firstVisitOffer && (
+        <div className="first-visit-booking">
+          <label>
+            <input type="checkbox" name="offer" value={FIRST_VISIT_OFFER.code} defaultChecked />
+            Request {FIRST_VISIT_OFFER.discount} off my first visit
+          </label>
+          <p>{FIRST_VISIT_OFFER.terms} We’ll verify eligibility before applying the discount.</p>
+        </div>
+      )}
       <div className="field full">
         <label htmlFor="service">Service</label>
         <select

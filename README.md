@@ -30,6 +30,10 @@ Aurelle is a portfolio project that combines a polished salon website, a databas
 - Python multi-agent concierge with an orchestrator, specialist agents, multi-turn conversation history and error handling.
 - Separate web and AI layers designed for future integration.
 
+## First-visit offer
+
+The homepage offers 15% off to first-time clients, once per browser tab session. Guests can reopen it from the homepage and request it through the booking form. The request is saved with the booking notes so the salon can confirm eligibility. It cannot be combined with other offers and does not automatically change prices or collect payment.
+
 ## Website UI
 
 The responsive customer experience uses plum and ivory tones, editorial typography, original salon artwork and clear booking calls to action. The screenshots above show the real application—not a design mockup.
