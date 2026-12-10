@@ -227,6 +227,10 @@ flowchart TD
     I --> J[Send confirmation]
 ```
 
+## Cloudflare deployment
+
+See the [preview and production deployment runbook](docs/cloudflare-deployment.md). Automatic production deployment is opt-in. Email delivery is not part of this workflow.
+
 ## Getting started
 
 ### Prerequisites

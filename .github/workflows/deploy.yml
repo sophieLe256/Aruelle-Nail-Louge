@@ -1,0 +1,87 @@
+name: Deploy Aurelle Worker
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Cloudflare environment
+        type: choice
+        options: [preview, production]
+        default: preview
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (vars.ENABLE_PRODUCTION_DEPLOY == 'true' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ inputs.target || 'production' }}
+    concurrency:
+      group: aurelle-deploy-${{ inputs.target || 'production' }}
+      cancel-in-progress: false
+    env:
+      AURELLE_WORKER_NAME: ${{ vars.CF_WORKER_NAME }}
+      AURELLE_D1_NAME: ${{ vars.CF_D1_NAME }}
+      AURELLE_D1_ID: ${{ vars.CF_D1_ID }}
+      AURELLE_BASE_URL: ${{ vars.AURELLE_BASE_URL }}
+      AURELLE_RELEASE: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build and prepare Worker configuration
+        run: |
+          mkdir -p .openai
+          printf '{"d1":"DB","r2":null}\n' > .openai/hosting.json
+          npm run lint
+          npm run typecheck
+          npm run build
+          node scripts/prepare-worker-deploy.mjs remote
+
+      - name: Validate deployment target and packaged Worker
+        run: |
+          current="$(git ls-remote origin refs/heads/main | cut -f1)"
+          test -n "$current" && test "$current" = "$AURELLE_RELEASE" || {
+            echo "::error::Deployment is stale or not from main."
+            exit 1
+          }
+          node --input-type=module -e '
+            const u = new URL(process.env.AURELLE_BASE_URL);
+            if (u.protocol !== "https:" || u.username || u.password || u.port || u.pathname !== "/" || u.search || u.hash)
+              throw new Error("Set AURELLE_BASE_URL to a public HTTPS origin.");
+          '
+          ./node_modules/.bin/wrangler deploy --dry-run --config dist/server/wrangler.deploy.json --outdir "$RUNNER_TEMP/aurelle-dry-run"
+
+      - name: Apply tracked D1 migrations and deploy
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          : "${CLOUDFLARE_ACCOUNT_ID:?Missing CLOUDFLARE_ACCOUNT_ID environment variable}"
+          : "${CLOUDFLARE_API_TOKEN:?Missing CLOUDFLARE_API_TOKEN environment secret}"
+          ./node_modules/.bin/wrangler d1 migrations apply DB --remote --config dist/server/wrangler.deploy.json
+          ./node_modules/.bin/wrangler deploy --config dist/server/wrangler.deploy.json
+
+      - name: Verify public deployment without submitting bookings
+        run: node scripts/check-deployment.mjs "$AURELLE_BASE_URL" "$AURELLE_RELEASE"
