@@ -8,6 +8,9 @@ export const services = [
   { group: "Enhancements", title: "Acrylic Full Set", price: "$60+", time: "80 min", description: "Custom length and shape with a flawless finish.", includes: "A sculpted acrylic extension set with your chosen length and shape.", bestFor: "A structured set with defined length and shape." },
   { group: "Enhancements", title: "Gel-X Full Set", price: "$68+", time: "80 min", description: "Lightweight soft-gel extensions with seamless structure.", includes: "Full-coverage soft-gel tips applied to extend the nails with a lightweight feel.", bestFor: "A full set of extensions with a smooth, even shape." },
   { group: "Enhancements", title: "Dip Powder", price: "$50+", time: "60 min", description: "Durable color with added strength and no curing lamp.", includes: "Layered colored powder and activator for a durable finish without a curing lamp.", bestFor: "Color and added structure on natural nails." },
+  { group: "Waxing", title: "Eyebrow Wax", price: "Quote on request", time: "15 min", description: "Shape and tidy the brows.", includes: "A brief shape consultation and waxing around the brow line.", bestFor: "A tidy outline while keeping your preferred shape." },
+  { group: "Waxing", title: "Upper Lip Wax", price: "Quote on request", time: "15 min", description: "Targeted upper-lip waxing.", includes: "Waxing focused on the area above the upper lip.", bestFor: "A quick, targeted facial service." },
+  { group: "Waxing", title: "Chin Wax", price: "Quote on request", time: "15 min", description: "Targeted chin waxing.", includes: "Waxing focused on the chin. Ask the salon if you want to include another area.", bestFor: "Clients who only want the chin area waxed." },
 ];
-export const nav = [["Home", "/"], ["Services", "/services"], ["Gallery", "/gallery"], ["Contact", "/contact"]] as const;
+export const nav = [["Home", "/"], ["Services", "/services"], ["Gallery", "/gallery"], ["Blog", "/blog"], ["Contact", "/contact"]] as const;
 export const hours = [["Monday – Friday", "9:30 AM – 7:00 PM"], ["Saturday", "9:00 AM – 6:00 PM"], ["Sunday", "11:00 AM – 5:00 PM"]];

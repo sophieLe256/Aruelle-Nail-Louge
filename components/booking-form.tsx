@@ -165,6 +165,10 @@ export function BookingForm({ firstVisitOffer = false }: { firstVisitOffer?: boo
         </select>
       </div>
 
+      {services.some((item) => item.group === "Waxing" && service === `${item.title} — ${item.price}`) && (
+        <p className="form-note">Waxing times are estimates. The salon will confirm pricing and staff availability before your visit.</p>
+      )}
+
       <div className="field">
         <label htmlFor="appointmentDate">Preferred date</label>
         <input
