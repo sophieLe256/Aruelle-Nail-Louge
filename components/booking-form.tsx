@@ -9,6 +9,7 @@ type SubmitState = {
   loading?: boolean;
   code?: string;
   manageUrl?: string;
+  receiptAccepted?: boolean;
   error?: string;
 };
 
@@ -89,7 +90,9 @@ export function BookingForm({ firstVisitOffer = false }: { firstVisitOffer?: boo
         headers: { "content-type": "application/json" },
         body: JSON.stringify(data),
       });
-      const json = await response.json() as { confirmationCode?: string; manageUrl?: string; error?: string };
+      const json = await response.json() as {
+        confirmationCode?: string; manageUrl?: string; receiptAccepted?: boolean; error?: string;
+      };
       if (!response.ok) {
         if (response.status === 409) {
           setAppointmentTime("");
@@ -103,7 +106,9 @@ export function BookingForm({ firstVisitOffer = false }: { firstVisitOffer?: boo
         throw new Error(json.error || "Unable to send request.");
       }
 
-      setSubmitState({ code: json.confirmationCode, manageUrl: json.manageUrl });
+      setSubmitState({
+        code: json.confirmationCode, manageUrl: json.manageUrl, receiptAccepted: json.receiptAccepted,
+      });
       form.reset();
       setService("");
       setAppointmentDate("");
@@ -122,9 +127,16 @@ export function BookingForm({ firstVisitOffer = false }: { firstVisitOffer?: boo
   return (
     <form className="form" onSubmit={submit}>
       {submitState.code && (
-        <div className="success">
-          <strong>Appointment requested.</strong><br />
-          Your confirmation number is <b>{submitState.code}</b>. The salon will contact you to confirm.\n          {submitState.manageUrl && (<> <a href={submitState.manageUrl}>Manage this appointment</a>.</>)}
+        <div className="success" role="status">
+          <p><strong>Appointment request received.</strong><br />
+            Reference: <b>{submitState.code}</b>. Your appointment is not confirmed yet.
+          </p>
+          <p>{submitState.receiptAccepted
+            ? "Check your inbox for the request receipt."
+            : "Save your private link to return to your appointment."}</p>
+          {submitState.manageUrl && (
+            <a className="text-link" href={submitState.manageUrl}>Manage this appointment</a>
+          )}
         </div>
       )}
       {submitState.error && <div className="error">{submitState.error}</div>}

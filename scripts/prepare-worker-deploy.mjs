@@ -24,5 +24,9 @@ config.name = name;
 config.workers_dev = true;
 config.preview_urls = false;
 config.vars = { ...config.vars, AURELLE_RELEASE: release ?? "local" };
+delete config.vars.AURELLE_BOOKING_EMAIL_ORIGIN;
+if (mode === "remote" && process.env.AURELLE_DEPLOY_TARGET === "preview") {
+  config.vars.AURELLE_BOOKING_EMAIL_ORIGIN = new URL(process.env.AURELLE_BASE_URL).origin;
+}
 config.d1_databases = [{ binding: "DB", database_name, database_id, migrations_dir: "../../drizzle" }];
 writeFileSync(path.join(root, "wrangler.deploy.json"), JSON.stringify(config, null, 2) + "\n");
