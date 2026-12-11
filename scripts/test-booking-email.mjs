@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { sendBookingRequestReceipt } from "../lib/booking-email.ts";
+import { sendBookingConfirmation, sendBookingRequestReceipt } from "../lib/booking-email.ts";
 
 const config = {
   AURELLE_BOOKING_EMAIL_ORIGIN: "https://preview.example.com",
@@ -47,4 +47,20 @@ test("does not send without preview config or to a different email", async () =>
 test("reports provider rejection and transport failures without throwing", async () => {
   assert.equal(await sendBookingRequestReceipt(config, booking, async () => new Response(null, { status: 403 })), false);
   assert.equal(await sendBookingRequestReceipt(config, booking, async () => { throw new Error("timeout"); }), false);
+});
+
+test("confirmation has a private CTA and escapes untrusted details", async () => {
+  let calls = 0;
+  const accepted = await sendBookingConfirmation(config, { ...booking, service: "Gel <test>" }, "revision-1", async (url, options) => {
+    calls++;
+    assert.equal(options.headers["Idempotency-Key"], "booking-confirmed/AU-EXAMPLE/revision-1");
+    const message = JSON.parse(options.body);
+    assert.match(message.subject, /^Appointment confirmed/);
+    assert.match(message.html, /Manage appointment/);
+    assert.match(message.html, /Gel &lt;test&gt;/);
+    assert.match(message.html, /code=AU-EXAMPLE&amp;token=test-token/);
+    return new Response(null, { status: 200 });
+  });
+  assert.equal(accepted, true);
+  assert.equal(calls, 1);
 });

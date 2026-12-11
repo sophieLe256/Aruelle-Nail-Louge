@@ -1,4 +1,4 @@
-import { and, eq, ne, notInArray } from "drizzle-orm";
+import { and, eq, isNull, ne, notInArray, or } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { bookings } from "@/db/schema";
@@ -12,7 +12,7 @@ async function findManagedBooking(code: string, token: string) {
   const tokenHash = await hashManagementToken(token);
   const [booking] = await getDb().select().from(bookings).where(and(
     eq(bookings.confirmationCode, code),
-    eq(bookings.managementTokenHash, tokenHash),
+    or(eq(bookings.managementTokenHash, tokenHash), eq(bookings.confirmationManagementTokenHash, tokenHash)),
   )).limit(1);
   return booking ?? null;
 }
@@ -42,10 +42,14 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "This appointment can no longer be changed online." }, { status: 409 });
     }
 
+    const unchanged = and(eq(bookings.id, booking.id), eq(bookings.status, booking.status),
+      booking.updatedAt === null ? isNull(bookings.updatedAt) : eq(bookings.updatedAt, booking.updatedAt));
+
     if (body.action === "cancel") {
-      await getDb().update(bookings).set({ status: "cancelled", updatedAt: new Date().toISOString() })
-        .where(eq(bookings.id, booking.id));
-      return NextResponse.json({ appointment: publicAppointment({ ...booking, status: "cancelled" }) });
+      const [saved] = await getDb().update(bookings).set({ status: "cancelled", updatedAt: new Date().toISOString() })
+        .where(unchanged).returning();
+      if (!saved) return NextResponse.json({ error: "The appointment changed. Refresh and try again." }, { status: 409 });
+      return NextResponse.json({ appointment: publicAppointment(saved) });
     }
 
     if (body.action !== "reschedule") {
@@ -82,10 +86,11 @@ export async function PATCH(request: Request) {
       status: "requested",
       updatedAt: new Date().toISOString(),
     };
-    await getDb().update(bookings).set({
+    const [saved] = await getDb().update(bookings).set({
       appointmentDate, appointmentTime, status: "requested", updatedAt: updated.updatedAt,
-    }).where(eq(bookings.id, booking.id));
-    return NextResponse.json({ appointment: publicAppointment(updated) });
+    }).where(unchanged).returning();
+    if (!saved) return NextResponse.json({ error: "The appointment changed. Refresh and try again." }, { status: 409 });
+    return NextResponse.json({ appointment: publicAppointment(saved) });
   } catch (error) {
     console.error(error);
     return NextResponse.json({ error: "Unable to update this appointment." }, { status: 500 });

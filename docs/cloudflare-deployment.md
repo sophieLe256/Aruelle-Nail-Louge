@@ -29,6 +29,13 @@ If a migration fails, the deploy stops. Keep migrations backward-compatible: rol
 3. Deploy `main` to **preview** using GitHub Actions. The workflow supplies the trusted public origin for the email link. It does not enable this integration for production.
 4. Make a **new** preview booking using synthetic appointment details and the allowed email. Look for **Appointment request received** in the inbox or spam folder. Open the private link and verify it shows that appointment as requested. Previous bookings do not send retroactive receipts.
 
-Bookings still save if the email is disabled, rejected, or times out; the success message still provides the private manage link. For rejected sends, check Resend activity and Worker logs (the application logs only the provider status, not guest details or links). A receipt is not a salon approval. Salon approval emails, third-party recipients, and delivery retries are not enabled by this preview integration.
+Bookings still save if the email is disabled, rejected, or times out; the success message still provides the private manage link. For rejected sends, check Resend activity and Worker logs (the application logs only the provider status, not guest details or links). A receipt is not a salon approval.
+
+## Enable staff approvals on Preview
+
+1. Generate a random access key on your own computer with `openssl rand -hex 32`. Store it privately. In the active runtime settings (**Production** tab) of the **aurelle-preview** Worker, store it as a Cloudflare Secret named `AURELLE_ADMIN_KEY`. Do not reuse the Resend or Cloudflare API key.
+2. Run the deployment workflow targeting `preview` so it applies migration `0002_admin_confirmation_link.sql`. Confirm the Secret is present on the active Worker. Without a valid key, the staff APIs do not expose bookings.
+3. Open `/admin` on the preview Worker and enter the access key. Confirm a new synthetic request used with the configured Resend test inbox. Check the resulting **Appointment confirmed** email, its private link, and that the original receipt link still works. Reload the admin page to verify the saved status.
+4. Requests that are cancelled, in the past, or edited since the staff member opened the list cannot be confirmed from that snapshot. Repeating a confirmed approval does not send twice. The approval stays saved even if the email attempt fails. Third-party recipients and delivery retries are not enabled. Rotating the admin key invalidates staff sessions, not customer links.
 
 [Cloudflare's GitHub Actions guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) · [D1 migration commands](https://developers.cloudflare.com/workers/wrangler/commands/d1/).

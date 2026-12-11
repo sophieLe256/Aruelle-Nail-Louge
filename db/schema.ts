@@ -4,6 +4,7 @@ export const bookings = sqliteTable("bookings", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   confirmationCode: text("confirmation_code").notNull().unique(),
   managementTokenHash: text("management_token_hash"),
+  confirmationManagementTokenHash: text("confirmation_management_token_hash"),
   service: text("service").notNull(),
   appointmentDate: text("appointment_date").notNull(),
   appointmentTime: text("appointment_time").notNull(),
