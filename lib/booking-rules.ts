@@ -37,22 +37,8 @@ export function calculateAvailableTimeSlots(
   existingBookings: BookingForAvailability[],
 ) {
   return getAvailableTimeSlots(appointmentDate).filter((appointmentTime) => {
-    const requestedInterval = getBookingInterval(serviceLabel, appointmentTime);
-    if (!requestedInterval) return false;
-
-    if (technician === "No preference") {
-      return getAvailableTechniciansForTime(
-        serviceLabel,
-        appointmentTime,
-        existingBookings,
-      ).length > 0;
-    }
-
-    return !existingBookings.some((booking) => {
-      if (booking.technician !== technician) return false;
-      const existingInterval = getBookingInterval(booking.service, booking.appointmentTime);
-      return existingInterval && intervalsOverlap(requestedInterval, existingInterval);
-    });
+    const available = getAvailableTechniciansForTime(serviceLabel, appointmentTime, existingBookings);
+    return technician === "No preference" ? available.length > 0 : available.some((name) => name === technician);
   });
 }
 
@@ -80,10 +66,8 @@ export function getAvailableTechniciansForTime(
     (name) => !busyTechnicians.has(name),
   );
 
-  return techniciansWithoutAssignedConflicts.slice(
-    0,
-    Math.max(0, techniciansWithoutAssignedConflicts.length - unassignedBookings),
-  );
+  // Unassigned visits reserve capacity, not a specific named technician.
+  return techniciansWithoutAssignedConflicts.length > unassignedBookings ? techniciansWithoutAssignedConflicts : [];
 }
 
 export function salonToday() {
@@ -119,13 +103,13 @@ export function intervalsOverlap(
   return first.start < second.end && second.start < first.end;
 }
 
-function parseBookingDate(value: string) {
+export function parseBookingDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const date = new Date(`${value}T12:00:00Z`);
-  return Number.isNaN(date.getTime()) ? null : date;
+  return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value ? null : date;
 }
 
-function parseTime(value: string) {
+export function parseTime(value: string) {
   const match = /^(\d{1,2}):(\d{2}) (AM|PM)$/.exec(value);
   if (!match) return null;
 
@@ -135,4 +119,13 @@ function parseTime(value: string) {
   if (hour === 12) hour = 0;
   if (match[3] === "PM") hour += 12;
   return hour * 60 + minute;
+}
+
+export function hasSlotStarted(date: string, time: string) {
+  const day = salonToday();
+  if (date !== day) return date < day;
+  const clock = new Intl.DateTimeFormat("en-GB", {
+    timeZone: SALON_TIME_ZONE, hourCycle: "h23", hour: "2-digit", minute: "2-digit",
+  }).format(new Date()).split(":").map(Number);
+  return (parseTime(time) ?? -1) <= clock[0] * 60 + clock[1];
 }

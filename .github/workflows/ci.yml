@@ -56,7 +56,9 @@ jobs:
           AURELLE_D1_ID: 00000000-0000-4000-8000-000000000000
           AURELLE_RELEASE: ci
         run: |
-          export AURELLE_ADMIN_KEY="$(openssl rand -hex 32)"
+          test_key="$(openssl rand -hex 32)"
+          # Keep this local-only fixture unambiguously a string in Wrangler.
+          export AURELLE_ADMIN_KEY="a${test_key:1}"
           node scripts/prepare-worker-deploy.mjs local
           wrangler=./node_modules/.bin/wrangler
           config=dist/server/wrangler.deploy.json

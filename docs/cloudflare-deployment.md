@@ -38,4 +38,10 @@ Bookings still save if the email is disabled, rejected, or times out; the succes
 3. Open `/admin` on the preview Worker and enter the access key. Confirm a new synthetic request used with the configured Resend test inbox. Check the resulting **Appointment confirmed** email, its private link, and that the original receipt link still works. Reload the admin page to verify the saved status.
 4. Requests that are cancelled, in the past, or edited since the staff member opened the list cannot be confirmed from that snapshot. Repeating a confirmed approval does not send twice. The approval stays saved even if the email attempt fails. Third-party recipients and delivery retries are not enabled. Rotating the admin key invalidates staff sessions, not customer links.
 
+### Using the booking desk
+
+- **Calendar** shows day/week totals for requested and confirmed appointments; select a day to see its bookings in time order.
+- **By technician** groups that day’s appointments by staff member. Choose a service to see eligible start times; unassigned bookings reserve capacity without appearing under a named technician. The open starts are choices, not the number of additional appointments you can book simultaneously.
+- **Phone booking** saves a confirmed appointment with a technician and a phone number. An email is optional; in preview, only the configured Resend test inbox can receive a confirmation. If no email is sent, give the guest the appointment time and its reference over the phone.
+
 [Cloudflare's GitHub Actions guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) · [D1 migration commands](https://developers.cloudflare.com/workers/wrangler/commands/d1/).

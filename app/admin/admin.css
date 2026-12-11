@@ -13,3 +13,32 @@
 .admin-status { padding: .3em .65em; border-radius: 1rem; background: #f8ecce; text-transform: capitalize; font-size: .85rem; }
 .admin-status[data-status="confirmed"] { background: #edf4eb; color: #2f5a2a; }
 .admin-page button:disabled { opacity: .6; cursor: wait; }
+.admin-toolbar, .admin-date-controls, .admin-calendar-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+.admin-toolbar { margin: 1rem 0; padding: .85rem 0; border-block: 1px solid var(--line); }
+.admin-switch { display: inline-flex; background: var(--ivory); border: 1px solid var(--line); padding: .2rem; gap: .2rem; }
+.admin-switch button, .admin-date-controls button, .admin-plain, .admin-slots button { border: 1px solid transparent; padding: .5rem .65rem; background: transparent; color: var(--ink); cursor: pointer; }
+.admin-switch button[aria-pressed="true"] { background: var(--wine); color: #fff; }
+.admin-date-controls input, .admin-date-controls button, .admin-slots button { background: #fff; border: 1px solid var(--line); padding: .5rem .65rem; }
+.admin-actions > div { display: flex; gap: .45rem; flex-wrap: wrap; }
+.admin-actions button + button { margin-left: 0; }
+.admin-service { max-width: 26rem; margin: 0 0 1rem; }
+.admin-week { display: grid; gap: .5rem; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: .75rem 0 1rem; }
+.admin-week button { display: grid; text-align: left; align-content: start; gap: .4rem; min-height: 6rem; padding: .65rem; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
+.admin-week button[aria-pressed="true"] { background: #f5e8ee; border-color: var(--wine); }
+.admin-calendar-heading h3, .admin-phone h3 { margin: 0; }
+.admin-day-summary { margin-top: 1rem; }
+.admin-muted { color: #655b62; font-size: .9rem; }
+.admin-technicians { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+.admin-tech-card, .admin-phone { border: 1px solid var(--line); padding: 1rem; background: #fff; min-width: 0; }
+.admin-tech-card h3 small { font: .85rem Arial, sans-serif; }
+.admin-slots { border-top: 1px solid var(--line); padding-top: .65rem; }
+.admin-slots strong { display: block; margin-bottom: .45rem; }
+.admin-slots button { margin: 0 .35rem .35rem 0; color: var(--wine); }
+.admin-phone { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; margin-bottom: 1rem; }
+.admin-phone .admin-actions, .admin-phone .full, .admin-phone > .button { grid-column: 1 / -1; }
+@media (max-width: 850px) { .admin-week { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 560px) {
+  .admin-week { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-week button { min-height: 4.5rem; }
+  .admin-technicians, .admin-phone { grid-template-columns: minmax(0, 1fr); }
+}

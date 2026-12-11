@@ -1,9 +1,10 @@
-import { and, eq, isNull, ne, notInArray, or } from "drizzle-orm";
+import { and, eq, isNull, or } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { bookings } from "@/db/schema";
 import { calculateAvailableTimeSlots, getAvailableTimeSlots, isPastBookingDate } from "@/lib/booking-rules";
 import { hashManagementToken } from "@/lib/management-token";
+import { readSchedule, unchangedSchedule } from "@/lib/booking-schedule-store";
 
 const CUSTOMER_EDITABLE_STATUSES = ["requested", "confirmed"];
 
@@ -64,14 +65,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Please choose a time during salon hours." }, { status: 400 });
     }
 
-    const existingBookings = await getDb()
-      .select({ service: bookings.service, appointmentTime: bookings.appointmentTime, technician: bookings.technician })
-      .from(bookings)
-      .where(and(
-        eq(bookings.appointmentDate, appointmentDate),
-        ne(bookings.id, booking.id),
-        notInArray(bookings.status, ["cancelled", "no-show"]),
-      ));
+    const existingBookings = await readSchedule(appointmentDate, booking.id);
     const availableTimes = calculateAvailableTimeSlots(
       appointmentDate, booking.service, booking.technician || "No preference", existingBookings,
     );
@@ -88,7 +82,7 @@ export async function PATCH(request: Request) {
     };
     const [saved] = await getDb().update(bookings).set({
       appointmentDate, appointmentTime, status: "requested", updatedAt: updated.updatedAt,
-    }).where(unchanged).returning();
+    }).where(and(unchanged, unchangedSchedule(appointmentDate, existingBookings, booking.id))).returning();
     if (!saved) return NextResponse.json({ error: "The appointment changed. Refresh and try again." }, { status: 409 });
     return NextResponse.json({ appointment: publicAppointment(saved) });
   } catch (error) {

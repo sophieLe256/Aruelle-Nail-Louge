@@ -1,8 +1,6 @@
 import { env } from "cloudflare:workers";
-import { and, eq, notInArray } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
-import { bookings } from "@/db/schema";
+import { insertIfScheduleUnchanged, readSchedule } from "@/lib/booking-schedule-store";
 import {
   calculateAvailableTimeSlots,
   getAvailableTimeSlots,
@@ -26,13 +24,7 @@ export async function POST(request: Request) {
     const validationError = validateBookingRequest(body, technician);
     if (validationError) return NextResponse.json({ error: validationError }, { status: 400 });
 
-    const existingBookings = await getDb()
-      .select({ service: bookings.service, appointmentTime: bookings.appointmentTime, technician: bookings.technician })
-      .from(bookings)
-      .where(and(
-        eq(bookings.appointmentDate, body.appointmentDate),
-        notInArray(bookings.status, ["cancelled", "no-show"]),
-      ));
+    const existingBookings = await readSchedule(body.appointmentDate);
 
     const availableTimes = calculateAvailableTimeSlots(
       body.appointmentDate, body.service, technician, existingBookings,
@@ -51,7 +43,7 @@ export async function POST(request: Request) {
     const email = body.email.trim().toLowerCase();
     const now = new Date().toISOString();
 
-    await getDb().insert(bookings).values({
+    const saved = await insertIfScheduleUnchanged({
       confirmationCode,
       managementTokenHash,
       service: body.service,
@@ -66,9 +58,9 @@ export async function POST(request: Request) {
         body.offer === FIRST_VISIT_OFFER.code ? FIRST_VISIT_OFFER.bookingNote : "",
         body.notes?.trim(),
       ].filter(Boolean).join("\n") || null,
-      createdAt: now,
-      updatedAt: now,
-    });
+      status: "requested", now,
+    }, existingBookings);
+    if (!saved) return NextResponse.json({ error: "Availability changed. Please choose a time again." }, { status: 409 });
 
     const receiptAccepted = await sendBookingRequestReceipt(env as typeof env & {
       AURELLE_BOOKING_EMAIL_ORIGIN?: string;
