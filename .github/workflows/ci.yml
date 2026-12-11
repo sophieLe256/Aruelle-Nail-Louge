@@ -65,11 +65,14 @@ jobs:
           state="$RUNNER_TEMP/aurelle-d1"
           "$wrangler" d1 migrations apply DB --local --config "$config" --persist-to "$state"
           "$wrangler" d1 migrations apply DB --local --config "$config" --persist-to "$state"
-          "$wrangler" dev --local --config "$config" --persist-to "$state" --ip 127.0.0.1 --port 8799 --inspector-port 0 > "$RUNNER_TEMP/aurelle-worker.log" 2>&1 &
+          node scripts/start-ci-worker.mjs "$config" "$state" > "$RUNNER_TEMP/aurelle-worker.log" 2>&1 &
           worker_pid=$!
           trap 'kill "$worker_pid" 2>/dev/null || true' EXIT
           if ! node scripts/check-deployment.mjs http://127.0.0.1:8799 ci; then
             tail -100 "$RUNNER_TEMP/aurelle-worker.log"
             exit 1
           fi
-          node scripts/check-admin-local.mjs
+          if ! node scripts/check-admin-local.mjs; then
+            tail -100 "$RUNNER_TEMP/aurelle-worker.log"
+            exit 1
+          fi

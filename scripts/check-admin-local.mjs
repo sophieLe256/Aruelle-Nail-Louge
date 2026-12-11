@@ -76,11 +76,21 @@ const race = await Promise.all([
   fetch(origin + "/api/bookings", { method: "POST", headers: { origin, "content-type": "application/json" },
     body: JSON.stringify({ ...phoneBooking, email: "guest@example.com" }) }),
 ]);
+for (const [index, response] of race.entries()) {
+  if (![201, 409].includes(response.status)) {
+    const message = await response.text();
+    console.error(`${index === 0 ? "Staff phone" : "Public web"} booking: ${response.status} ${message.slice(0, 300)}`);
+  }
+}
 assert.deepEqual(race.map((response) => response.status).sort(), [201, 409], "One booking wins the same slot");
+const day = `${admin}?start=${date}&end=${date}`;
+const afterRace = await (await api(day, 200, { staff: true })).json();
+assert.equal(afterRace.appointments.filter((entry) =>
+  entry.technician === phoneBooking.technician && entry.appointmentTime === phoneBooking.appointmentTime,
+).length, 1, "Only one appointment was persisted for the contested slot");
 const phoneSaved = await api(admin, 201, { method: "POST", staff: true, body: { ...phoneBooking, technician: "Nina" } });
 const phoneResult = await phoneSaved.json();
 assert.equal(phoneResult.emailAccepted, false);
-const day = `${admin}?start=${date}&end=${date}`;
 const phoneRow = (await (await api(day, 200, { staff: true })).json()).appointments.find(
   (entry) => entry.confirmationCode === phoneResult.confirmationCode,
 );
