@@ -24,6 +24,11 @@ config.name = name;
 config.workers_dev = true;
 config.preview_urls = false;
 config.vars = { ...config.vars, AURELLE_RELEASE: release ?? "local" };
+delete config.vars.AURELLE_ADMIN_KEY;
+if (mode === "local" && /^[0-9a-f]{64}$/.test(process.env.AURELLE_ADMIN_KEY ?? "")) {
+  // Ephemeral CI credential; remote Workers get their key only from a Cloudflare Secret.
+  config.vars.AURELLE_ADMIN_KEY = process.env.AURELLE_ADMIN_KEY;
+}
 delete config.vars.AURELLE_BOOKING_EMAIL_ORIGIN;
 if (mode === "remote" && process.env.AURELLE_DEPLOY_TARGET === "preview") {
   config.vars.AURELLE_BOOKING_EMAIL_ORIGIN = new URL(process.env.AURELLE_BASE_URL).origin;
