@@ -86,15 +86,17 @@ export function getAvailableTechniciansForTime(
   );
 }
 
-export function isPastBookingDate(appointmentDate: string) {
-  const today = new Intl.DateTimeFormat("en-CA", {
+export function salonToday() {
+  return new Intl.DateTimeFormat("en-CA", {
     timeZone: SALON_TIME_ZONE,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
   }).format(new Date());
+}
 
-  return appointmentDate < today;
+export function isPastBookingDate(appointmentDate: string) {
+  return appointmentDate < salonToday();
 }
 
 export function isValidTechnician(technician: string) {

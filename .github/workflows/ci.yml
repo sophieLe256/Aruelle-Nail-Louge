@@ -43,8 +43,8 @@ jobs:
       - name: Type-check
         run: npm run typecheck
 
-      - name: Test preview booking receipts
-        run: node --experimental-strip-types --test scripts/test-booking-email.mjs
+      - name: Test admin sessions and booking emails
+        run: node --experimental-strip-types --test scripts/test-admin-session.mjs scripts/test-booking-email.mjs
 
       - name: Production build
         run: npm run build
@@ -56,6 +56,7 @@ jobs:
           AURELLE_D1_ID: 00000000-0000-4000-8000-000000000000
           AURELLE_RELEASE: ci
         run: |
+          export AURELLE_ADMIN_KEY="$(openssl rand -hex 32)"
           node scripts/prepare-worker-deploy.mjs local
           wrangler=./node_modules/.bin/wrangler
           config=dist/server/wrangler.deploy.json
@@ -69,3 +70,4 @@ jobs:
             tail -100 "$RUNNER_TEMP/aurelle-worker.log"
             exit 1
           fi
+          node scripts/check-admin-local.mjs
