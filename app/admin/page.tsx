@@ -14,7 +14,7 @@ export default function AdminPage() {
       <header className="admin-header">
         <Link className="eyebrow" href="/">Aurelle Nail Lounge</Link>
         <h1>Staff appointments</h1>
-        <p>Review upcoming requests and confirm visits.</p>
+        <p>See who’s booked, find an open slot, and take phone appointments.</p>
       </header>
       <AdminBookings />
     </main>

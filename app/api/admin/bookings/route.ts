@@ -1,17 +1,28 @@
 import { env } from "cloudflare:workers";
-import { and, asc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { bookings } from "@/db/schema";
 import { adminResponse, isAdmin } from "@/lib/admin-server";
 import { isSameOriginAdminRequest } from "@/lib/admin-session";
 import { sendBookingConfirmation, type PreviewEmailConfig } from "@/lib/booking-email";
-import { isPastBookingDate, salonToday } from "@/lib/booking-rules";
+import { calculateAvailableTimeSlots, getService, hasSlotStarted, isPastBookingDate, isValidTechnician, parseBookingDate, salonToday } from "@/lib/booking-rules";
+import { insertIfScheduleUnchanged, readSchedule } from "@/lib/booking-schedule-store";
 import { createManagementToken, hashManagementToken } from "@/lib/management-token";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   if (!await isAdmin(request)) return adminResponse({ error: "Sign in first." }, 401);
+  const params = new URL(request.url).searchParams;
+  const start = params.get("start");
+  const end = params.get("end");
+  if (start !== null || end !== null) {
+    const first = parseBookingDate(start ?? "");
+    const last = parseBookingDate(end ?? "");
+    if (!first || !last || last < first || last.getTime() - first.getTime() > 6 * 86_400_000) {
+      return adminResponse({ error: "Select a valid date range of up to seven days." }, 400);
+    }
+  }
   try {
     const appointments = await getDb().select({
       confirmationCode: bookings.confirmationCode, service: bookings.service,
@@ -19,12 +30,53 @@ export async function GET(request: Request) {
       appointmentDate: bookings.appointmentDate, appointmentTime: bookings.appointmentTime,
       status: bookings.status, updatedAt: bookings.updatedAt,
     }).from(bookings).where(and(
-      inArray(bookings.status, ["requested", "confirmed"]), gte(bookings.appointmentDate, salonToday()),
+      inArray(bookings.status, ["requested", "confirmed"]), gte(bookings.appointmentDate, start ?? salonToday()),
+      end === null ? undefined : lte(bookings.appointmentDate, end),
     )).orderBy(asc(sql`CASE WHEN ${bookings.status} = 'requested' THEN 0 ELSE 1 END`),
-      asc(bookings.appointmentDate), asc(bookings.id)).limit(101);
-    return adminResponse({ appointments: appointments.slice(0, 100), limited: appointments.length > 100 });
+      asc(bookings.appointmentDate), asc(bookings.id)).limit(501);
+    return adminResponse({ appointments: appointments.slice(0, 500), limited: appointments.length > 500 });
   } catch {
     return adminResponse({ error: "Unable to load appointments." }, 500);
+  }
+}
+
+export async function POST(request: Request) {
+  if (!isSameOriginAdminRequest(request)) return adminResponse({ error: "Forbidden." }, 403);
+  if (!await isAdmin(request)) return adminResponse({ error: "Sign in first." }, 401);
+  const body = await request.json().catch(() => null) as Record<string, unknown> | null;
+  const read = (key: string) => typeof body?.[key] === "string" ? body[key].trim() : "";
+  const service = read("service"), appointmentDate = read("appointmentDate"), appointmentTime = read("appointmentTime");
+  const technician = read("technician"), firstName = read("firstName"), lastName = read("lastName");
+  const phone = read("phone"), email = read("email").toLowerCase();
+  if (!getService(service) || !parseBookingDate(appointmentDate) || hasSlotStarted(appointmentDate, appointmentTime) ||
+      !isValidTechnician(technician) || technician === "No preference") {
+    return adminResponse({ error: "Choose a service, a technician and an upcoming time." }, 400);
+  }
+  if (!firstName || !lastName || firstName.length > 80 || lastName.length > 80 ||
+      !/^[+\d(). -]{7,32}$/.test(phone) || phone.replace(/\D/g, "").length < 7 ||
+      (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))) {
+    return adminResponse({ error: "Enter the guest’s name and a valid phone number. Email is optional." }, 400);
+  }
+  try {
+    const snapshot = await readSchedule(appointmentDate);
+    if (!calculateAvailableTimeSlots(appointmentDate, service, technician, snapshot).includes(appointmentTime)) {
+      return adminResponse({ error: "That time is no longer available. Choose another time." }, 409);
+    }
+    const token = createManagementToken();
+    const confirmationCode = `AU-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+    const now = new Date().toISOString();
+    const booking = { confirmationCode, service, appointmentDate, appointmentTime, technician, firstName, lastName, email, phone, now };
+    if (!await insertIfScheduleUnchanged({
+      ...booking, managementTokenHash: await hashManagementToken(token), status: "confirmed", notes: "Booked by staff by phone.",
+    }, snapshot)) {
+      return adminResponse({ error: "Availability changed. Choose a time again." }, 409);
+    }
+    const emailAccepted = !!email && await sendBookingConfirmation(env as typeof env & PreviewEmailConfig, {
+      ...booking, manageUrl: `/appointment/manage?code=${encodeURIComponent(confirmationCode)}&token=${encodeURIComponent(token)}`,
+    }, now);
+    return adminResponse({ confirmationCode, emailAccepted }, 201);
+  } catch {
+    return adminResponse({ error: "Unable to save the appointment. Refresh before trying again." }, 500);
   }
 }
 
