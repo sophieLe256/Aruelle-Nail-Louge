@@ -5,15 +5,41 @@ import { bookings } from "@/db/schema";
 import { adminResponse, isAdmin } from "@/lib/admin-server";
 import { isSameOriginAdminRequest } from "@/lib/admin-session";
 import { sendBookingConfirmation, type PreviewEmailConfig } from "@/lib/booking-email";
-import { calculateAvailableTimeSlots, getService, hasSlotStarted, isPastBookingDate, isValidTechnician, parseBookingDate, salonToday } from "@/lib/booking-rules";
-import { insertIfScheduleUnchanged, readSchedule } from "@/lib/booking-schedule-store";
+import { calculateAvailableTimeSlots, getService, hasSlotStarted, isPastBookingDate, isValidTechnician, parseBookingDate, parseTime, salonToday } from "@/lib/booking-rules";
+import { insertIfScheduleUnchanged, readSchedule, unchangedSchedule } from "@/lib/booking-schedule-store";
 import { createManagementToken, hashManagementToken } from "@/lib/management-token";
 
 export const dynamic = "force-dynamic";
+const ACTIVE_STATUSES = ["requested", "confirmed"];
+const validCode = (code: unknown): code is string => typeof code === "string" && /^AU-[A-F0-9]{8}$/.test(code);
+
+async function readEditOptions(code: string, date: string) {
+  if (!validCode(code) || !parseBookingDate(date) || isPastBookingDate(date)) {
+    return adminResponse({ error: "Choose a valid appointment and upcoming date." }, 400);
+  }
+  const [booking] = await getDb().select().from(bookings).where(eq(bookings.confirmationCode, code)).limit(1);
+  if (!booking) return adminResponse({ error: "Appointment not found." }, 404);
+  if (!ACTIVE_STATUSES.includes(booking.status) || hasSlotStarted(booking.appointmentDate, booking.appointmentTime)) {
+    return adminResponse({ error: "This appointment can no longer be changed." }, 409);
+  }
+  const snapshot = await readSchedule(date, booking.id);
+  return adminResponse({
+    availableTimes: calculateAvailableTimeSlots(date, booking.service, booking.technician || "No preference", snapshot)
+      .filter((time) => !hasSlotStarted(date, time) && (date !== booking.appointmentDate || time !== booking.appointmentTime)),
+    updatedAt: booking.updatedAt,
+  });
+}
 
 export async function GET(request: Request) {
   if (!await isAdmin(request)) return adminResponse({ error: "Sign in first." }, 401);
   const params = new URL(request.url).searchParams;
+  if (params.has("edit")) {
+    try {
+      return await readEditOptions(params.get("edit") ?? "", params.get("date") ?? "");
+    } catch {
+      return adminResponse({ error: "Unable to check available times." }, 500);
+    }
+  }
   const start = params.get("start");
   const end = params.get("end");
   if (start !== null || end !== null) {
@@ -30,7 +56,7 @@ export async function GET(request: Request) {
       appointmentDate: bookings.appointmentDate, appointmentTime: bookings.appointmentTime,
       status: bookings.status, updatedAt: bookings.updatedAt,
     }).from(bookings).where(and(
-      inArray(bookings.status, ["requested", "confirmed"]), gte(bookings.appointmentDate, start ?? salonToday()),
+      inArray(bookings.status, ACTIVE_STATUSES), gte(bookings.appointmentDate, start ?? salonToday()),
       end === null ? undefined : lte(bookings.appointmentDate, end),
     )).orderBy(asc(sql`CASE WHEN ${bookings.status} = 'requested' THEN 0 ELSE 1 END`),
       asc(bookings.appointmentDate), asc(bookings.id)).limit(501);
@@ -84,11 +110,17 @@ export async function PATCH(request: Request) {
   if (!isSameOriginAdminRequest(request)) return adminResponse({ error: "Forbidden." }, 403);
   if (!await isAdmin(request)) return adminResponse({ error: "Sign in first." }, 401);
 
-  const body = await request.json().catch(() => null) as { confirmationCode?: unknown; updatedAt?: unknown } | null;
-  if (typeof body?.confirmationCode !== "string" || !/^AU-[A-F0-9]{8}$/.test(body.confirmationCode) ||
+  const body = await request.json().catch(() => null) as {
+    confirmationCode?: unknown; updatedAt?: unknown; action?: unknown; appointmentDate?: unknown; appointmentTime?: unknown;
+  } | null;
+  if (!body || !validCode(body.confirmationCode) ||
       (body.updatedAt !== null &&
         (typeof body.updatedAt !== "string" || !/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(body.updatedAt)))) {
     return adminResponse({ error: "Invalid appointment." }, 400);
+  }
+  const action = body.action ?? "confirm";
+  if (action !== "confirm" && action !== "cancel" && action !== "reschedule") {
+    return adminResponse({ error: "Invalid appointment action." }, 400);
   }
 
   try {
@@ -96,6 +128,37 @@ export async function PATCH(request: Request) {
     const [booking] = await db.select().from(bookings)
       .where(eq(bookings.confirmationCode, body.confirmationCode)).limit(1);
     if (!booking) return adminResponse({ error: "Appointment not found." }, 404);
+    if (action !== "confirm") {
+      if (!ACTIVE_STATUSES.includes(booking.status) || booking.updatedAt !== body.updatedAt ||
+          hasSlotStarted(booking.appointmentDate, booking.appointmentTime)) {
+        return adminResponse({ error: "This appointment changed or already started. Refresh the list." }, 409);
+      }
+      const unchanged = and(eq(bookings.id, booking.id), eq(bookings.status, booking.status),
+        booking.updatedAt === null ? isNull(bookings.updatedAt) : eq(bookings.updatedAt, booking.updatedAt));
+      const updatedAt = new Date(Math.max(Date.now(), (Date.parse(booking.updatedAt ?? "") || 0) + 1)).toISOString();
+      const changed = () => adminResponse({ error: "This appointment or the available times changed. Refresh and try again." }, 409);
+      if (action === "cancel") {
+        const [saved] = await db.update(bookings).set({ status: "cancelled", updatedAt })
+          .where(unchanged).returning({ confirmationCode: bookings.confirmationCode });
+        return saved ? adminResponse({ status: "cancelled" }) : changed();
+      }
+      const { appointmentDate, appointmentTime } = body;
+      if (typeof appointmentDate !== "string" || !parseBookingDate(appointmentDate) ||
+          typeof appointmentTime !== "string" || parseTime(appointmentTime) === null ||
+          hasSlotStarted(appointmentDate, appointmentTime) ||
+          (appointmentDate === booking.appointmentDate && appointmentTime === booking.appointmentTime)) {
+        return adminResponse({ error: "Choose a different upcoming date or time." }, 400);
+      }
+      const snapshot = await readSchedule(appointmentDate, booking.id);
+      if (!calculateAvailableTimeSlots(appointmentDate, booking.service, booking.technician || "No preference", snapshot)
+        .includes(appointmentTime)) {
+        return adminResponse({ error: "That time is no longer available. Choose another time." }, 409);
+      }
+      const [saved] = await db.update(bookings).set({ appointmentDate, appointmentTime, updatedAt })
+        .where(and(unchanged, unchangedSchedule(appointmentDate, snapshot, booking.id)))
+        .returning({ confirmationCode: bookings.confirmationCode });
+      return saved ? adminResponse({ status: booking.status }) : changed();
+    }
     if (booking.status === "confirmed") return adminResponse({ alreadyConfirmed: true });
     if (booking.status !== "requested" || booking.updatedAt !== body.updatedAt || isPastBookingDate(booking.appointmentDate)) {
       return adminResponse({ error: "This request changed or is in the past. Refresh the list." }, 409);
@@ -116,6 +179,6 @@ export async function PATCH(request: Request) {
     }, revision);
     return adminResponse({ emailAccepted });
   } catch {
-    return adminResponse({ error: "Unable to confirm the appointment. Refresh to check its status." }, 500);
+    return adminResponse({ error: "Unable to update the appointment. Refresh to check its status." }, 500);
   }
 }

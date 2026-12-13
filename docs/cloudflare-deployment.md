@@ -43,5 +43,6 @@ Bookings still save if the email is disabled, rejected, or times out; the succes
 - **Calendar** shows day/week totals for requested and confirmed appointments; select a day to see its bookings in time order.
 - **By technician** groups that day’s appointments by staff member. Choose a service to see eligible start times; unassigned bookings reserve capacity without appearing under a named technician. The open starts are choices, not the number of additional appointments you can book simultaneously.
 - **Phone booking** saves a confirmed appointment with a technician and a phone number. An email is optional; in preview, only the configured Resend test inbox can receive a confirmation. If no email is sent, give the guest the appointment time and its reference over the phone.
+- **Reschedule** moves an upcoming appointment without changing its technician, reference, or confirmation status. **Cancel** removes it from the active calendar and releases its time. Neither staff action sends an email; confirm the change with the guest directly.
 
 [Cloudflare's GitHub Actions guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) · [D1 migration commands](https://developers.cloudflare.com/workers/wrangler/commands/d1/).
