@@ -57,8 +57,19 @@ assert.equal((await repeated.json()).alreadyConfirmed, true);
 const original = await api(manage, 200);
 assert.equal((await original.json()).appointment.status, "confirmed");
 
+const confirmedRow = (await (await api(admin, 200, { staff: true })).json()).appointments.find(
+  (entry) => entry.confirmationCode === confirmationCode,
+);
+await api(admin, 200, { method: "PATCH", staff: true, body: {
+  confirmationCode, updatedAt: confirmedRow.updatedAt, action: "reschedule",
+  appointmentDate: date, appointmentTime: availableTimes[1],
+} });
+const guestAfterStaffEdit = (await (await api(manage, 200)).json()).appointment;
+assert.equal(guestAfterStaffEdit.status, "confirmed");
+assert.equal(guestAfterStaffEdit.appointmentTime, availableTimes[1]);
+
 await api("/api/bookings/manage", 200, { method: "PATCH", body: {
-  confirmationCode, token, action: "reschedule", appointmentDate: date, appointmentTime: availableTimes[1],
+  confirmationCode, token, action: "reschedule", appointmentDate: date, appointmentTime: availableTimes[0],
 } });
 await api(admin, 409, { method: "PATCH", staff: true, body: approval });
 assert.equal((await (await api(manage, 200)).json()).appointment.status, "requested");
@@ -99,5 +110,39 @@ assert.equal(phoneRow?.technician, "Nina");
 await api(admin + "?start=2026-02-30&end=2026-03-03", 400, { staff: true });
 const afterPhone = await api(`/api/availability?${new URLSearchParams({ date, service, technician: "Nina" })}`, 200);
 assert.ok(!(await afterPhone.json()).availableTimes.includes(phoneBooking.appointmentTime));
+const editQuery = `${admin}?${new URLSearchParams({ edit: phoneResult.confirmationCode, date })}`;
+await api(editQuery, 401);
+const options = await (await api(editQuery, 200, { staff: true })).json();
+assert.equal(options.updatedAt, phoneRow.updatedAt);
+assert.ok(options.availableTimes.includes(availableTimes[0]), "The appointment does not block its own reschedule options");
+assert.ok(!options.availableTimes.includes(phoneBooking.appointmentTime), "Do not offer the unchanged appointment time");
+
+const blockedTime = options.availableTimes.at(-1);
+assert.ok(blockedTime && blockedTime !== availableTimes[0]);
+await api(admin, 201, { method: "POST", staff: true, body: {
+  ...phoneBooking, technician: "Nina", appointmentTime: blockedTime,
+} });
+const edit = { confirmationCode: phoneResult.confirmationCode, updatedAt: phoneRow.updatedAt };
+const move = { ...edit, action: "reschedule", appointmentDate: date, appointmentTime: availableTimes[0] };
+const cancel = { ...edit, action: "cancel" };
+await api(admin, 401, { method: "PATCH", body: cancel });
+await api(admin, 403, { method: "PATCH", staff: true, body: move, source: "https://other.example.com" });
+await api(admin, 409, { method: "PATCH", staff: true, body: { ...move, appointmentTime: blockedTime } });
+await api(admin, 200, { method: "PATCH", staff: true, body: move });
+await api(admin, 409, { method: "PATCH", staff: true, body: cancel });
+const rescheduled = (await (await api(day, 200, { staff: true })).json()).appointments.find(
+  (entry) => entry.confirmationCode === phoneResult.confirmationCode,
+);
+assert.equal(rescheduled?.status, "confirmed");
+assert.equal(rescheduled?.appointmentTime, move.appointmentTime);
+assert.equal(rescheduled?.technician, "Nina");
+const ninaAvailability = `/api/availability?${new URLSearchParams({ date, service, technician: "Nina" })}`;
+assert.ok(!(await (await api(ninaAvailability, 200)).json()).availableTimes.includes(move.appointmentTime));
+await api(admin, 200, { method: "PATCH", staff: true, body: { ...cancel, updatedAt: rescheduled.updatedAt } });
+assert.ok((await (await api(ninaAvailability, 200)).json()).availableTimes.includes(move.appointmentTime));
+assert.ok(!(await (await api(day, 200, { staff: true })).json()).appointments.some(
+  (entry) => entry.confirmationCode === phoneResult.confirmationCode,
+));
+await api(editQuery, 409, { staff: true });
 await api(session, 200, { method: "DELETE", staff: true });
-console.log("Verified staff authorization, approvals, guest links, calendar filtering, phone booking, and concurrent slot protection.");
+console.log("Verified staff authorization, approvals, guest links, calendar filtering, phone booking, slot protection, rescheduling, and cancellation.");

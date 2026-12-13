@@ -52,12 +52,19 @@ export function AdminBookings() {
   const [availability, setAvailability] = useState<{ key: string; slots: Record<string, string[]>; error?: string }>();
   const [reload, setReload] = useState(0);
   const [loadedWeek, setLoadedWeek] = useState("");
+  const [editing, setEditing] = useState<Appointment | null>(null);
+  const [editDate, setEditDate] = useState("");
+  const [editTime, setEditTime] = useState("");
+  const [editOptions, setEditOptions] = useState<{ key: string; times: string[]; error?: string }>();
   const phoneForm = useRef<HTMLFormElement>(null);
+  const editForm = useRef<HTMLFormElement>(null);
   const week = addDays(day, -((calendarDate(day).getUTCDay() + 6) % 7));
   const days = Array.from({ length: 7 }, (_, index) => addDays(week, index));
   const availabilityKey = `${day}|${service}|${reload}`;
   const slotData = availability?.key === availabilityKey ? availability : undefined;
   const showSlots = Boolean(signedIn && service && (view === "technicians" || phoneOpen));
+  const editKey = JSON.stringify([editing?.confirmationCode, editing?.updatedAt, editDate, reload]);
+  const editData = editOptions?.key === editKey ? editOptions : undefined;
   const rows = loadedWeek === week ? appointments.filter((item) => item.appointmentDate === day)
     .sort((a, b) => (parseTime(a.appointmentTime) ?? 0) - (parseTime(b.appointmentTime) ?? 0)) : [];
   const count = (items: Appointment[], status: string) => items.filter((item) => item.status === status).length;
@@ -102,6 +109,25 @@ export function AdminBookings() {
   useEffect(() => {
     if (phoneOpen) phoneForm.current?.focus();
   }, [phoneOpen]);
+
+  useEffect(() => {
+    if (editing) editForm.current?.focus();
+  }, [editing]);
+
+  useEffect(() => {
+    if (!signedIn || !editing || !editDate) return;
+    const controller = new AbortController();
+    const query = new URLSearchParams({ edit: editing.confirmationCode, date: editDate });
+    api<{ availableTimes: string[]; updatedAt: string | null }>(`bookings?${query}`, "GET", undefined, controller.signal)
+      .then(({ availableTimes, updatedAt }) => {
+        if (controller.signal.aborted) return;
+        setEditOptions(updatedAt === editing.updatedAt ? { key: editKey, times: availableTimes } :
+          { key: editKey, times: [], error: "This appointment changed. Close this form and reopen it from the refreshed list." });
+      }).catch((error: Error) => {
+        if (!controller.signal.aborted) setEditOptions({ key: editKey, times: [], error: error.message });
+      });
+    return () => controller.abort();
+  }, [signedIn, editing, editDate, editKey]);
 
   useEffect(() => {
     if (!showSlots) return;
@@ -175,6 +201,53 @@ export function AdminBookings() {
     });
   }
 
+  function startReschedule(booking: Appointment) {
+    setPhoneOpen(false);
+    setError("");
+    setNotice("");
+    setEditOptions(undefined);
+    setEditDate(booking.appointmentDate);
+    setEditTime("");
+    setEditing(booking);
+  }
+
+  function reschedule(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editing || !editData?.times.includes(editTime)) return;
+    void perform(async () => {
+      try {
+        await api("bookings", "PATCH", { action: "reschedule",
+          confirmationCode: editing.confirmationCode, updatedAt: editing.updatedAt,
+          appointmentDate: editDate, appointmentTime: editTime });
+        setNotice(`Appointment ${editing.confirmationCode} moved to ${editDate} at ${editTime}. No email was sent.`);
+        setEditing(null);
+        chooseDay(editDate);
+        refresh();
+      } catch (error) {
+        if ((error as { status?: number }).status === 409) {
+          setEditTime("");
+          refresh();
+        }
+        throw error;
+      }
+    });
+  }
+
+  function cancelAppointment(booking: Appointment) {
+    if (!window.confirm(`Cancel appointment ${booking.confirmationCode} at ${booking.appointmentTime}? No email will be sent.`)) return;
+    void perform(async () => {
+      try {
+        await api("bookings", "PATCH", {
+          action: "cancel", confirmationCode: booking.confirmationCode, updatedAt: booking.updatedAt,
+        });
+        if (editing?.confirmationCode === booking.confirmationCode) setEditing(null);
+        setNotice(`Appointment ${booking.confirmationCode} cancelled. The time is open again. No email was sent.`);
+      } finally {
+        refresh();
+      }
+    });
+  }
+
   function renderAppointments(items: Appointment[], showTechnician: boolean) {
     if (items.length === 0) return <p className="admin-muted">No appointments.</p>;
     return <ul className="admin-list">{items.map((booking) => (
@@ -189,6 +262,12 @@ export function AdminBookings() {
           {booking.status === "requested" && day >= salonToday() && <button
             className="button button-small" disabled={busy} onClick={() => confirm(booking)}
             aria-label={`Confirm appointment ${booking.confirmationCode}`}>Confirm</button>}
+          {!hasSlotStarted(booking.appointmentDate, booking.appointmentTime) && <>
+            <button className="button button-small button-light" disabled={busy} onClick={() => startReschedule(booking)}
+              aria-label={`Reschedule appointment ${booking.confirmationCode}`}>Reschedule</button>
+            <button className="admin-plain" disabled={busy} onClick={() => cancelAppointment(booking)}
+              aria-label={`Cancel appointment ${booking.confirmationCode}`}>Cancel</button>
+          </>}
         </div>
       </li>
     ))}</ul>;
@@ -230,15 +309,35 @@ export function AdminBookings() {
           <div className="admin-actions">
             <h2>Booking desk</h2>
             <div>
-              <button className="button button-small" disabled={busy} onClick={() => { setPhoneOpen(true); setChoice(null); }}>+ Phone booking</button>
+              <button className="button button-small" disabled={busy} onClick={() => { setEditing(null); setPhoneOpen(true); setChoice(null); }}>+ Phone booking</button>
               <button className="button button-small" disabled={busy} onClick={() => { setError(""); setNotice(""); refresh(); }}>Refresh</button>
               <button className="button button-small button-light" disabled={busy} onClick={() => void perform(async () => {
                 await api("session", "DELETE");
                 setAppointments([]);
+                setEditing(null);
                 setSignedIn(false);
               })}>Sign out</button>
             </div>
           </div>
+          {editing && <form ref={editForm} tabIndex={-1} aria-label="Reschedule appointment" className="admin-phone" onSubmit={reschedule}>
+            <div className="admin-actions"><h3>Reschedule {editing.confirmationCode}</h3>
+              <button type="button" className="admin-plain" disabled={busy} onClick={() => setEditing(null)}>Close</button>
+            </div>
+            <p className="full">{editing.firstName} {editing.lastName} · {editing.service} · {editing.technician || "No preference"}</p>
+            <label className="field">New date
+              <input type="date" min={salonToday()} value={editDate} required disabled={busy}
+                onChange={(event) => { setEditDate(event.target.value); setEditTime(""); }} />
+            </label>
+            <label className="field">Available time
+              <select value={editTime} required disabled={busy || !editData?.times.length} onChange={(event) => setEditTime(event.target.value)}>
+                <option value="">Choose a time</option>
+                {editData?.times.map((time) => <option key={time}>{time}</option>)}
+              </select>
+            </label>
+            {editDate && <p className="admin-muted full" role="status">{!editData ? "Checking availability…" :
+              editData.error || (!editData.times.length ? "No other times available on this date." : "No email will be sent. Confirm the new time with the guest.")}</p>}
+            <button className="button button-small" disabled={busy || !editData?.times.includes(editTime)}>Save new time</button>
+          </form>}
           <div className="admin-toolbar">
             <div className="admin-switch" aria-label="Schedule view">
               <button type="button" aria-pressed={view === "calendar"} onClick={() => setView("calendar")}>Calendar</button>
