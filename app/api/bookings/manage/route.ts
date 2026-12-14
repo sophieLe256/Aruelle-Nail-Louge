@@ -1,3 +1,4 @@
+import { env } from "cloudflare:workers";
 import { and, eq, isNull, or } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
@@ -5,6 +6,7 @@ import { bookings } from "@/db/schema";
 import { calculateAvailableTimeSlots, getAvailableTimeSlots, isPastBookingDate } from "@/lib/booking-rules";
 import { hashManagementToken } from "@/lib/management-token";
 import { readSchedule, unchangedSchedule } from "@/lib/booking-schedule-store";
+import { sendBookingChangeNotice, type PreviewEmailConfig } from "@/lib/booking-email";
 
 const CUSTOMER_EDITABLE_STATUSES = ["requested", "confirmed"];
 
@@ -45,12 +47,17 @@ export async function PATCH(request: Request) {
 
     const unchanged = and(eq(bookings.id, booking.id), eq(bookings.status, booking.status),
       booking.updatedAt === null ? isNull(bookings.updatedAt) : eq(bookings.updatedAt, booking.updatedAt));
+    const revision = new Date(Math.max(Date.now(), (Date.parse(booking.updatedAt ?? "") || 0) + 1)).toISOString();
+    const emailConfig = env as typeof env & PreviewEmailConfig;
 
     if (body.action === "cancel") {
-      const [saved] = await getDb().update(bookings).set({ status: "cancelled", updatedAt: new Date().toISOString() })
+      const [saved] = await getDb().update(bookings).set({ status: "cancelled", updatedAt: revision })
         .where(unchanged).returning();
       if (!saved) return NextResponse.json({ error: "The appointment changed. Refresh and try again." }, { status: 409 });
-      return NextResponse.json({ appointment: publicAppointment(saved) });
+      const emailAccepted = await sendBookingChangeNotice(emailConfig, {
+        ...saved, action: "cancel", technician: saved.technician || "No preference", revision,
+      });
+      return NextResponse.json({ appointment: publicAppointment(saved), emailAccepted });
     }
 
     if (body.action !== "reschedule") {
@@ -64,6 +71,9 @@ export async function PATCH(request: Request) {
     if (!appointmentTime || !getAvailableTimeSlots(appointmentDate).includes(appointmentTime)) {
       return NextResponse.json({ error: "Please choose a time during salon hours." }, { status: 400 });
     }
+    if (appointmentDate === booking.appointmentDate && appointmentTime === booking.appointmentTime) {
+      return NextResponse.json({ error: "Please choose a different date or time." }, { status: 400 });
+    }
 
     const existingBookings = await readSchedule(appointmentDate, booking.id);
     const availableTimes = calculateAvailableTimeSlots(
@@ -73,18 +83,15 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "That time is no longer available. Please choose another." }, { status: 409 });
     }
 
-    const updated = {
-      ...booking,
-      appointmentDate,
-      appointmentTime,
-      status: "requested",
-      updatedAt: new Date().toISOString(),
-    };
     const [saved] = await getDb().update(bookings).set({
-      appointmentDate, appointmentTime, status: "requested", updatedAt: updated.updatedAt,
+      appointmentDate, appointmentTime, status: "requested", updatedAt: revision,
     }).where(and(unchanged, unchangedSchedule(appointmentDate, existingBookings, booking.id))).returning();
     if (!saved) return NextResponse.json({ error: "The appointment changed. Refresh and try again." }, { status: 409 });
-    return NextResponse.json({ appointment: publicAppointment(saved) });
+    const emailAccepted = await sendBookingChangeNotice(emailConfig, {
+      ...saved, action: "reschedule", technician: saved.technician || "No preference", revision,
+      previousDate: booking.appointmentDate, previousTime: booking.appointmentTime,
+    });
+    return NextResponse.json({ appointment: publicAppointment(saved), emailAccepted });
   } catch (error) {
     console.error(error);
     return NextResponse.json({ error: "Unable to update this appointment." }, { status: 500 });

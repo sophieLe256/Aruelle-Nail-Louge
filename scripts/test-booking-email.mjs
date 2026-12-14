@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { sendBookingConfirmation, sendBookingRequestReceipt } from "../lib/booking-email.ts";
+import { sendBookingChangeNotice, sendBookingConfirmation, sendBookingRequestReceipt } from "../lib/booking-email.ts";
 
 const config = {
   AURELLE_BOOKING_EMAIL_ORIGIN: "https://preview.example.com",
@@ -63,4 +63,44 @@ test("confirmation has a private CTA and escapes untrusted details", async () =>
   });
   assert.equal(accepted, true);
   assert.equal(calls, 1);
+});
+
+test("reschedule notices show both times and distinguish confirmed from pending", async () => {
+  const change = { ...booking, action: "reschedule", previousDate: "2026-12-18", previousTime: "10:00 AM", revision: "r1" };
+  for (const status of ["confirmed", "requested"]) {
+    const accepted = await sendBookingChangeNotice(config, { ...change, status, service: "Gel <test>" }, async (_, options) => {
+      const message = JSON.parse(options.body);
+      assert.equal(options.headers["Idempotency-Key"], "booking-reschedule/AU-EXAMPLE/r1");
+      assert.match(message.subject, /^Appointment rescheduled/);
+      assert.match(message.text, /Previous time: 2026-12-18 at 10:00 AM/);
+      assert.match(message.text, /New time: 2026-12-19 at 12:30 PM/);
+      assert.match(message.text, status === "confirmed" ? /remains confirmed/ : /not confirmed yet/);
+      assert.match(message.html, /Gel &lt;test&gt;/);
+      assert.doesNotMatch(message.text + message.html, /test-token/);
+      return new Response();
+    });
+    assert.equal(accepted, true);
+  }
+});
+
+test("cancellation notices omit private links and only send to the configured inbox", async () => {
+  const change = { ...booking, action: "cancel", revision: "r2" };
+  let calls = 0;
+  const send = async (_, options) => {
+    calls++;
+    const message = JSON.parse(options.body);
+    assert.deepEqual(message.to, ["test@example.com"]);
+    assert.equal(options.headers["Idempotency-Key"], "booking-cancel/AU-EXAMPLE/r2");
+    assert.match(message.subject, /^Appointment cancelled/);
+    assert.match(message.text, /Cancelled time: 2026-12-19 at 12:30 PM/);
+    assert.doesNotMatch(message.text + message.html, /test-token/);
+    return new Response();
+  };
+  assert.equal(await sendBookingChangeNotice({}, change, send), false);
+  assert.equal(await sendBookingChangeNotice({ ...config, AURELLE_BOOKING_EMAIL_ORIGIN: "http://preview.example.com" }, change, send), false);
+  assert.equal(await sendBookingChangeNotice(config, { ...change, email: "" }, send), false);
+  assert.equal(await sendBookingChangeNotice(config, { ...change, email: "guest@example.com" }, send), false);
+  assert.equal(await sendBookingChangeNotice(config, change, send), true);
+  assert.equal(calls, 1);
+  assert.equal(await sendBookingChangeNotice(config, change, async () => { throw new Error("timeout"); }), false);
 });
