@@ -4,7 +4,7 @@ import { getDb } from "@/db";
 import { bookings } from "@/db/schema";
 import { adminResponse, isAdmin } from "@/lib/admin-server";
 import { isSameOriginAdminRequest } from "@/lib/admin-session";
-import { sendBookingConfirmation, type PreviewEmailConfig } from "@/lib/booking-email";
+import { sendBookingChangeNotice, sendBookingConfirmation, type PreviewEmailConfig } from "@/lib/booking-email";
 import { calculateAvailableTimeSlots, getService, hasSlotStarted, isPastBookingDate, isValidTechnician, parseBookingDate, parseTime, salonToday } from "@/lib/booking-rules";
 import { insertIfScheduleUnchanged, readSchedule, unchangedSchedule } from "@/lib/booking-schedule-store";
 import { createManagementToken, hashManagementToken } from "@/lib/management-token";
@@ -136,11 +136,15 @@ export async function PATCH(request: Request) {
       const unchanged = and(eq(bookings.id, booking.id), eq(bookings.status, booking.status),
         booking.updatedAt === null ? isNull(bookings.updatedAt) : eq(bookings.updatedAt, booking.updatedAt));
       const updatedAt = new Date(Math.max(Date.now(), (Date.parse(booking.updatedAt ?? "") || 0) + 1)).toISOString();
+      const notice = { ...booking, technician: booking.technician || "No preference", revision: updatedAt };
+      const emailConfig = env as typeof env & PreviewEmailConfig;
       const changed = () => adminResponse({ error: "This appointment or the available times changed. Refresh and try again." }, 409);
       if (action === "cancel") {
         const [saved] = await db.update(bookings).set({ status: "cancelled", updatedAt })
           .where(unchanged).returning({ confirmationCode: bookings.confirmationCode });
-        return saved ? adminResponse({ status: "cancelled" }) : changed();
+        if (!saved) return changed();
+        const emailAccepted = await sendBookingChangeNotice(emailConfig, { ...notice, action });
+        return adminResponse({ status: "cancelled", emailAccepted });
       }
       const { appointmentDate, appointmentTime } = body;
       if (typeof appointmentDate !== "string" || !parseBookingDate(appointmentDate) ||
@@ -157,7 +161,12 @@ export async function PATCH(request: Request) {
       const [saved] = await db.update(bookings).set({ appointmentDate, appointmentTime, updatedAt })
         .where(and(unchanged, unchangedSchedule(appointmentDate, snapshot, booking.id)))
         .returning({ confirmationCode: bookings.confirmationCode });
-      return saved ? adminResponse({ status: booking.status }) : changed();
+      if (!saved) return changed();
+      const emailAccepted = await sendBookingChangeNotice(emailConfig, {
+        ...notice, action, appointmentDate, appointmentTime,
+        previousDate: booking.appointmentDate, previousTime: booking.appointmentTime,
+      });
+      return adminResponse({ status: booking.status, emailAccepted });
     }
     if (booking.status === "confirmed") return adminResponse({ alreadyConfirmed: true });
     if (booking.status !== "requested" || booking.updatedAt !== body.updatedAt || isPastBookingDate(booking.appointmentDate)) {

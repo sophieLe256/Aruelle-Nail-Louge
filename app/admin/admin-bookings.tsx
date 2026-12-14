@@ -16,6 +16,9 @@ type Appointment = {
   updatedAt: string | null;
 };
 type Choice = { time: string; technician: string };
+const changeEmailStatus = (accepted: boolean) => accepted
+  ? "Email accepted by the provider."
+  : "No email was accepted. Please notify the guest directly.";
 const serviceLabel = (item: (typeof services)[number]) => `${item.title} — ${item.price}`;
 const calendarDate = (date: string) => new Date(`${date}T12:00:00Z`);
 const dateLabel = (date: string, options: Intl.DateTimeFormatOptions) =>
@@ -216,10 +219,10 @@ export function AdminBookings() {
     if (!editing || !editData?.times.includes(editTime)) return;
     void perform(async () => {
       try {
-        await api("bookings", "PATCH", { action: "reschedule",
+        const result = await api<{ emailAccepted: boolean }>("bookings", "PATCH", { action: "reschedule",
           confirmationCode: editing.confirmationCode, updatedAt: editing.updatedAt,
           appointmentDate: editDate, appointmentTime: editTime });
-        setNotice(`Appointment ${editing.confirmationCode} moved to ${editDate} at ${editTime}. No email was sent.`);
+        setNotice(`Appointment ${editing.confirmationCode} moved to ${editDate} at ${editTime}. ${changeEmailStatus(result.emailAccepted)}`);
         setEditing(null);
         chooseDay(editDate);
         refresh();
@@ -234,14 +237,14 @@ export function AdminBookings() {
   }
 
   function cancelAppointment(booking: Appointment) {
-    if (!window.confirm(`Cancel appointment ${booking.confirmationCode} at ${booking.appointmentTime}? No email will be sent.`)) return;
+    if (!window.confirm(`Cancel appointment ${booking.confirmationCode} at ${booking.appointmentTime}?`)) return;
     void perform(async () => {
       try {
-        await api("bookings", "PATCH", {
+        const result = await api<{ emailAccepted: boolean }>("bookings", "PATCH", {
           action: "cancel", confirmationCode: booking.confirmationCode, updatedAt: booking.updatedAt,
         });
         if (editing?.confirmationCode === booking.confirmationCode) setEditing(null);
-        setNotice(`Appointment ${booking.confirmationCode} cancelled. The time is open again. No email was sent.`);
+        setNotice(`Appointment ${booking.confirmationCode} cancelled. The time is open again. ${changeEmailStatus(result.emailAccepted)}`);
       } finally {
         refresh();
       }
@@ -335,7 +338,7 @@ export function AdminBookings() {
               </select>
             </label>
             {editDate && <p className="admin-muted full" role="status">{!editData ? "Checking availability…" :
-              editData.error || (!editData.times.length ? "No other times available on this date." : "No email will be sent. Confirm the new time with the guest.")}</p>}
+              editData.error || (!editData.times.length ? "No other times available on this date." : "An email is attempted only for the configured preview test inbox.")}</p>}
             <button className="button button-small" disabled={busy || !editData?.times.includes(editTime)}>Save new time</button>
           </form>}
           <div className="admin-toolbar">

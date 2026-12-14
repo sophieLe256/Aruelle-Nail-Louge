@@ -128,7 +128,8 @@ const cancel = { ...edit, action: "cancel" };
 await api(admin, 401, { method: "PATCH", body: cancel });
 await api(admin, 403, { method: "PATCH", staff: true, body: move, source: "https://other.example.com" });
 await api(admin, 409, { method: "PATCH", staff: true, body: { ...move, appointmentTime: blockedTime } });
-await api(admin, 200, { method: "PATCH", staff: true, body: move });
+const staffMoved = await api(admin, 200, { method: "PATCH", staff: true, body: move });
+assert.equal((await staffMoved.json()).emailAccepted, false);
 await api(admin, 409, { method: "PATCH", staff: true, body: cancel });
 const rescheduled = (await (await api(day, 200, { staff: true })).json()).appointments.find(
   (entry) => entry.confirmationCode === phoneResult.confirmationCode,
@@ -138,7 +139,8 @@ assert.equal(rescheduled?.appointmentTime, move.appointmentTime);
 assert.equal(rescheduled?.technician, "Nina");
 const ninaAvailability = `/api/availability?${new URLSearchParams({ date, service, technician: "Nina" })}`;
 assert.ok(!(await (await api(ninaAvailability, 200)).json()).availableTimes.includes(move.appointmentTime));
-await api(admin, 200, { method: "PATCH", staff: true, body: { ...cancel, updatedAt: rescheduled.updatedAt } });
+const staffCancelled = await api(admin, 200, { method: "PATCH", staff: true, body: { ...cancel, updatedAt: rescheduled.updatedAt } });
+assert.equal((await staffCancelled.json()).emailAccepted, false);
 assert.ok((await (await api(ninaAvailability, 200)).json()).availableTimes.includes(move.appointmentTime));
 assert.ok(!(await (await api(day, 200, { staff: true })).json()).appointments.some(
   (entry) => entry.confirmationCode === phoneResult.confirmationCode,
