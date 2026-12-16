@@ -146,5 +146,40 @@ assert.ok(!(await (await api(day, 200, { staff: true })).json()).appointments.so
   (entry) => entry.confirmationCode === phoneResult.confirmationCode,
 ));
 await api(editQuery, 409, { staff: true });
+
+const today = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit",
+}).format(new Date());
+const todayList = `${admin}?start=${today}&end=${today}`;
+const visit = await (await api("/api/bookings", 201, { method: "POST", body: {
+  ...phoneBooking, appointmentDate: today, appointmentTime: "11:00 AM", email: "guest@example.com",
+} })).json();
+const readVisit = async () => (await (await api(todayList, 200, { staff: true })).json()).appointments.find(
+  row => row.confirmationCode === visit.confirmationCode,
+);
+const changeVisit = (action, row, expected = 200, staff = true) => api(admin, expected, {
+  method: "PATCH", staff, body: { action, confirmationCode: visit.confirmationCode, updatedAt: row.updatedAt },
+});
+await changeVisit("confirm", await readVisit());
+const confirmedVisit = await readVisit();
+await changeVisit("check-in", confirmedVisit, 401, false);
+await changeVisit("start-service", confirmedVisit, 409);
+await changeVisit("check-in", confirmedVisit);
+const arrivedVisit = await readVisit();
+assert.equal(arrivedVisit.status, "checked-in");
+await changeVisit("start-service", confirmedVisit, 409);
+await changeVisit("no-show", arrivedVisit, 409);
+await changeVisit("start-service", arrivedVisit);
+const serviceVisit = await readVisit();
+assert.equal(serviceVisit.status, "in-service");
+const visitParams = new URL(visit.manageUrl, origin).searchParams;
+await api("/api/bookings/manage", 409, { method: "PATCH", body: {
+  action: "cancel", confirmationCode: visit.confirmationCode, token: visitParams.get("token"),
+} });
+await changeVisit("complete", serviceVisit);
+assert.equal((await readVisit()).status, "completed");
+assert.equal((await (await api("/api/bookings/manage?" + visitParams, 200)).json()).appointment.status, "completed");
+await changeVisit("complete", await readVisit(), 409);
+
 await api(session, 200, { method: "DELETE", staff: true });
-console.log("Verified staff authorization, approvals, guest links, calendar filtering, phone booking, slot protection, rescheduling, and cancellation.");
+console.log("Verified staff authorization, approvals, guest links, calendar filtering, phone booking, slot protection, rescheduling, cancellation, and service statuses.");

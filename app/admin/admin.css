@@ -95,6 +95,9 @@
   text-transform: capitalize; font-size: .75rem; line-height: 1.2;
 }
 .admin-status[data-status="confirmed"] { background: #edf4eb; color: #2f5a2a; }
+.admin-status[data-status="checked-in"], .admin-status[data-status="in-service"] { background: #eae3f6; color: #51346e; }
+.admin-status[data-status="completed"] { background: #e8efef; color: #365357; }
+.admin-status[data-status="no-show"] { background: #f9e6e4; color: #8f2f28; }
 .admin-muted { color: var(--admin-muted); font-size: .9rem; }
 .admin-technicians { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .admin-tech-card, .admin-phone {

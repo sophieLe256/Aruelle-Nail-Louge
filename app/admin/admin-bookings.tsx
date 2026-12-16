@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { hasSlotStarted, parseTime, salonToday, TECHNICIANS } from "@/lib/booking-rules";
+import { appointmentStatusLabel, EDITABLE_APPOINTMENT_STATUSES, nextAppointmentStatus } from "@/lib/appointment-status";
 import { services } from "@/lib/site-data";
 
 type Appointment = {
@@ -16,6 +17,12 @@ type Appointment = {
   updatedAt: string | null;
 };
 type Choice = { time: string; technician: string };
+const serviceActions = [
+  { action: "check-in", label: "Check in" },
+  { action: "start-service", label: "Start service" },
+  { action: "complete", label: "Complete" },
+  { action: "no-show", label: "Mark no-show" },
+] as const;
 const changeEmailStatus = (accepted: boolean) => accepted
   ? "Email accepted by the provider."
   : "No email was accepted. Please notify the guest directly.";
@@ -253,35 +260,61 @@ export function AdminBookings() {
 
   function renderAppointments(items: Appointment[], showTechnician: boolean) {
     if (items.length === 0) return <p className="admin-muted">No appointments.</p>;
-    return <ul className="admin-list">{items.map((booking) => (
-      <li className="admin-booking" key={booking.confirmationCode}>
-        <div className="admin-booking-details">
-          <div className="admin-booking-title">
-            <span className="admin-booking-time">{booking.appointmentTime}</span>
-            <strong>{booking.firstName} {booking.lastName}</strong>
-            <span className="admin-status" data-status={booking.status}>{booking.status}</span>
+    return <ul className="admin-list">{items.map((booking) => {
+      const slotStarted = hasSlotStarted(booking.appointmentDate, booking.appointmentTime);
+      const canEdit = EDITABLE_APPOINTMENT_STATUSES.includes(booking.status) && !slotStarted;
+      const canConfirm = booking.status === "requested" && day >= salonToday();
+      const actions = serviceActions.filter(({ action }) => nextAppointmentStatus(booking.status, action, {
+        appointmentToday: booking.appointmentDate === salonToday(), slotStarted,
+      }));
+      return (
+        <li className="admin-booking" key={booking.confirmationCode}>
+          <div className="admin-booking-details">
+            <div className="admin-booking-title">
+              <span className="admin-booking-time">{booking.appointmentTime}</span>
+              <strong>{booking.firstName} {booking.lastName}</strong>
+              <span className="admin-status" data-status={booking.status}>{appointmentStatusLabel(booking.status)}</span>
+            </div>
+            <p>{booking.service}{showTechnician ? ` · ${booking.technician && booking.technician !== "No preference" ? booking.technician : "Unassigned"}` : ""}</p>
+            <small>{booking.confirmationCode}</small>
           </div>
-          <p>{booking.service}{showTechnician ? ` · ${booking.technician && booking.technician !== "No preference" ? booking.technician : "Unassigned"}` : ""}</p>
-          <small>{booking.confirmationCode}</small>
-        </div>
-        <div className="admin-booking-actions">
-          {booking.status === "requested" && day >= salonToday() && <button
-            className="button button-small" disabled={busy} onClick={() => confirm(booking)}
-            aria-label={`Confirm appointment ${booking.confirmationCode}`}>Confirm</button>}
-          {!hasSlotStarted(booking.appointmentDate, booking.appointmentTime) && <>
-            <button className="button button-small button-light" disabled={busy} onClick={() => startReschedule(booking)}
-              aria-label={`Reschedule appointment ${booking.confirmationCode}`}>Reschedule</button>
-            <button className="admin-plain admin-cancel" disabled={busy} onClick={() => cancelAppointment(booking)}
-              aria-label={`Cancel appointment ${booking.confirmationCode}`}>Cancel</button>
-          </>}
-        </div>
-      </li>
-    ))}</ul>;
+          {(canConfirm || canEdit || actions.length > 0) && <div className="admin-booking-actions">
+            {canConfirm && <button
+              className="button button-small" disabled={busy} onClick={() => confirm(booking)}
+              aria-label={`Confirm appointment ${booking.confirmationCode}`}>Confirm</button>}
+            {actions.map(({ action, label }) => <button key={action} type="button" disabled={busy}
+              className={action === "no-show" ? "admin-plain admin-cancel" : "button button-small"}
+              onClick={() => updateServiceStatus(booking, action)} aria-label={`${label}: ${booking.confirmationCode}`}>{label}</button>)}
+            {canEdit && <>
+              <button className="button button-small button-light" disabled={busy} onClick={() => startReschedule(booking)}
+                aria-label={`Reschedule appointment ${booking.confirmationCode}`}>Reschedule</button>
+              <button className="admin-plain admin-cancel" disabled={busy} onClick={() => cancelAppointment(booking)}
+                aria-label={`Cancel appointment ${booking.confirmationCode}`}>Cancel</button>
+            </>}
+          </div>}
+        </li>
+      );
+    })}</ul>;
   }
 
   function timesFor(name: string) {
     return Object.keys(slotData?.slots ?? {}).filter((time) => slotData?.slots[time]?.includes(name))
       .sort((a, b) => (parseTime(a) ?? 0) - (parseTime(b) ?? 0));
+  }
+
+  function updateServiceStatus(booking: Appointment, action: typeof serviceActions[number]["action"]) {
+    if (action === "no-show" && !window.confirm(`Mark ${booking.confirmationCode} as a no-show?`)) return;
+    void perform(async () => {
+      try {
+        const result = await api<{ status: string }>("bookings", "PATCH", {
+          action, confirmationCode: booking.confirmationCode, updatedAt: booking.updatedAt,
+        });
+        if (editing?.confirmationCode === booking.confirmationCode) setEditing(null);
+        setNotice(`Appointment ${booking.confirmationCode} · ${appointmentStatusLabel(result.status)}.`);
+      } finally {
+        refresh();
+      }
+    });
   }
 
   function confirm(booking: Appointment) {
@@ -408,6 +441,10 @@ export function AdminBookings() {
                   <strong>{rows.length} {rows.length === 1 ? "appointment" : "appointments"}</strong>
                   <span>{count(rows, "confirmed")} confirmed</span>
                   <span>{count(rows, "requested")} pending</span>
+                  {["checked-in", "in-service", "completed", "no-show"].map((status) => {
+                    const total = count(rows, status);
+                    return total > 0 && <span key={status}>{total} {appointmentStatusLabel(status).toLowerCase()}</span>;
+                  })}
                 </div>
                 {renderAppointments(rows, true)}
               </> : (

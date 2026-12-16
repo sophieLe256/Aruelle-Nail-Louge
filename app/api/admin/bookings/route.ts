@@ -4,13 +4,13 @@ import { getDb } from "@/db";
 import { bookings } from "@/db/schema";
 import { adminResponse, isAdmin } from "@/lib/admin-server";
 import { isSameOriginAdminRequest } from "@/lib/admin-session";
+import { EDITABLE_APPOINTMENT_STATUSES, isServiceAction, nextAppointmentStatus, STAFF_CALENDAR_STATUSES } from "@/lib/appointment-status";
 import { sendBookingChangeNotice, sendBookingConfirmation, type PreviewEmailConfig } from "@/lib/booking-email";
 import { calculateAvailableTimeSlots, getService, hasSlotStarted, isPastBookingDate, isValidTechnician, parseBookingDate, parseTime, salonToday } from "@/lib/booking-rules";
 import { insertIfScheduleUnchanged, readSchedule, unchangedSchedule } from "@/lib/booking-schedule-store";
 import { createManagementToken, hashManagementToken } from "@/lib/management-token";
 
 export const dynamic = "force-dynamic";
-const ACTIVE_STATUSES = ["requested", "confirmed"];
 const validCode = (code: unknown): code is string => typeof code === "string" && /^AU-[A-F0-9]{8}$/.test(code);
 
 async function readEditOptions(code: string, date: string) {
@@ -19,7 +19,7 @@ async function readEditOptions(code: string, date: string) {
   }
   const [booking] = await getDb().select().from(bookings).where(eq(bookings.confirmationCode, code)).limit(1);
   if (!booking) return adminResponse({ error: "Appointment not found." }, 404);
-  if (!ACTIVE_STATUSES.includes(booking.status) || hasSlotStarted(booking.appointmentDate, booking.appointmentTime)) {
+  if (!EDITABLE_APPOINTMENT_STATUSES.includes(booking.status) || hasSlotStarted(booking.appointmentDate, booking.appointmentTime)) {
     return adminResponse({ error: "This appointment can no longer be changed." }, 409);
   }
   const snapshot = await readSchedule(date, booking.id);
@@ -56,7 +56,7 @@ export async function GET(request: Request) {
       appointmentDate: bookings.appointmentDate, appointmentTime: bookings.appointmentTime,
       status: bookings.status, updatedAt: bookings.updatedAt,
     }).from(bookings).where(and(
-      inArray(bookings.status, ACTIVE_STATUSES), gte(bookings.appointmentDate, start ?? salonToday()),
+      inArray(bookings.status, STAFF_CALENDAR_STATUSES), gte(bookings.appointmentDate, start ?? salonToday()),
       end === null ? undefined : lte(bookings.appointmentDate, end),
     )).orderBy(asc(sql`CASE WHEN ${bookings.status} = 'requested' THEN 0 ELSE 1 END`),
       asc(bookings.appointmentDate), asc(bookings.id)).limit(501);
@@ -119,7 +119,8 @@ export async function PATCH(request: Request) {
     return adminResponse({ error: "Invalid appointment." }, 400);
   }
   const action = body.action ?? "confirm";
-  if (action !== "confirm" && action !== "cancel" && action !== "reschedule") {
+  const serviceAction = isServiceAction(action);
+  if (!serviceAction && action !== "confirm" && action !== "cancel" && action !== "reschedule") {
     return adminResponse({ error: "Invalid appointment action." }, 400);
   }
 
@@ -128,8 +129,23 @@ export async function PATCH(request: Request) {
     const [booking] = await db.select().from(bookings)
       .where(eq(bookings.confirmationCode, body.confirmationCode)).limit(1);
     if (!booking) return adminResponse({ error: "Appointment not found." }, 404);
+    if (serviceAction) {
+      const status = nextAppointmentStatus(booking.status, action, {
+        appointmentToday: booking.appointmentDate === salonToday(),
+        slotStarted: hasSlotStarted(booking.appointmentDate, booking.appointmentTime),
+      });
+      if (!status || booking.updatedAt !== body.updatedAt) {
+        return adminResponse({ error: "This status change is no longer available. Refresh the list." }, 409);
+      }
+      const updatedAt = new Date(Math.max(Date.now(), (Date.parse(booking.updatedAt ?? "") || 0) + 1)).toISOString();
+      const [saved] = await db.update(bookings).set({ status, updatedAt }).where(and(
+        eq(bookings.id, booking.id), eq(bookings.status, booking.status),
+        booking.updatedAt === null ? isNull(bookings.updatedAt) : eq(bookings.updatedAt, booking.updatedAt),
+      )).returning({ status: bookings.status });
+      return saved ? adminResponse(saved) : adminResponse({ error: "The appointment changed. Refresh the list." }, 409);
+    }
     if (action !== "confirm") {
-      if (!ACTIVE_STATUSES.includes(booking.status) || booking.updatedAt !== body.updatedAt ||
+      if (!EDITABLE_APPOINTMENT_STATUSES.includes(booking.status) || booking.updatedAt !== body.updatedAt ||
           hasSlotStarted(booking.appointmentDate, booking.appointmentTime)) {
         return adminResponse({ error: "This appointment changed or already started. Refresh the list." }, 409);
       }
