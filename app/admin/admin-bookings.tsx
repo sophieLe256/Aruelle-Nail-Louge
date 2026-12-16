@@ -255,20 +255,23 @@ export function AdminBookings() {
     if (items.length === 0) return <p className="admin-muted">No appointments.</p>;
     return <ul className="admin-list">{items.map((booking) => (
       <li className="admin-booking" key={booking.confirmationCode}>
-        <div>
-          <strong>{booking.appointmentTime} · {booking.firstName} {booking.lastName}</strong>
+        <div className="admin-booking-details">
+          <div className="admin-booking-title">
+            <span className="admin-booking-time">{booking.appointmentTime}</span>
+            <strong>{booking.firstName} {booking.lastName}</strong>
+            <span className="admin-status" data-status={booking.status}>{booking.status}</span>
+          </div>
           <p>{booking.service}{showTechnician ? ` · ${booking.technician && booking.technician !== "No preference" ? booking.technician : "Unassigned"}` : ""}</p>
           <small>{booking.confirmationCode}</small>
         </div>
         <div className="admin-booking-actions">
-          <span className="admin-status" data-status={booking.status}>{booking.status}</span>
           {booking.status === "requested" && day >= salonToday() && <button
             className="button button-small" disabled={busy} onClick={() => confirm(booking)}
             aria-label={`Confirm appointment ${booking.confirmationCode}`}>Confirm</button>}
           {!hasSlotStarted(booking.appointmentDate, booking.appointmentTime) && <>
             <button className="button button-small button-light" disabled={busy} onClick={() => startReschedule(booking)}
               aria-label={`Reschedule appointment ${booking.confirmationCode}`}>Reschedule</button>
-            <button className="admin-plain" disabled={busy} onClick={() => cancelAppointment(booking)}
+            <button className="admin-plain admin-cancel" disabled={busy} onClick={() => cancelAppointment(booking)}
               aria-label={`Cancel appointment ${booking.confirmationCode}`}>Cancel</button>
           </>}
         </div>
@@ -297,8 +300,8 @@ export function AdminBookings() {
 
   return (
     <section className="admin-panel" aria-label="Staff console">
-      {error && <p className="error" role="alert">{error}</p>}
-      {notice && <p className="success" role="status">{notice}</p>}
+      {error && <p className="error admin-banner" role="alert">{error}</p>}
+      {notice && <p className="success admin-banner" role="status">{notice}</p>}
       {signedIn === null ? <p role="status">Checking staff access…</p> : !signedIn ? (
         <form className="admin-login" onSubmit={signIn}>
           <h2>Staff sign-in</h2>
@@ -309,12 +312,12 @@ export function AdminBookings() {
         </form>
       ) : (
         <>
-          <div className="admin-actions">
+          <div className="admin-actions admin-desk-heading">
             <h2>Booking desk</h2>
             <div>
               <button className="button button-small" disabled={busy} onClick={() => { setEditing(null); setPhoneOpen(true); setChoice(null); }}>+ Phone booking</button>
-              <button className="button button-small" disabled={busy} onClick={() => { setError(""); setNotice(""); refresh(); }}>Refresh</button>
-              <button className="button button-small button-light" disabled={busy} onClick={() => void perform(async () => {
+              <button className="button button-small button-light" disabled={busy} onClick={() => { setError(""); setNotice(""); refresh(); }}>Refresh</button>
+              <button className="admin-plain" disabled={busy} onClick={() => void perform(async () => {
                 await api("session", "DELETE");
                 setAppointments([]);
                 setEditing(null);
@@ -394,13 +397,18 @@ export function AdminBookings() {
                 </div>
                 {period === "week" && <div className="admin-week">{days.map((date) => {
                   const items = appointments.filter((item) => item.appointmentDate === date);
-                  return <button key={date} type="button" aria-pressed={date === day} onClick={() => chooseDay(date)}>
-                    <strong>{dateLabel(date, { weekday: "short", day: "numeric" })}</strong>
-                    <span>{items.length} bookings</span>
-                    <small>{count(items, "confirmed")} confirmed · {count(items, "requested")} pending</small>
+                  return <button key={date} type="button" aria-pressed={date === day} onClick={() => chooseDay(date)}
+                    aria-label={`${dateLabel(date, { weekday: "long", month: "long", day: "numeric" })}, ${items.length} bookings`}>
+                    <span className="admin-week-day">{dateLabel(date, { weekday: "short" })}</span>
+                    <span className="admin-week-date">{dateLabel(date, { day: "numeric" })}</span>
+                    <small>{items.length ? `${items.length} ${items.length === 1 ? "booking" : "bookings"}` : "No bookings"}</small>
                   </button>;
                 })}</div>}
-                <p className="admin-day-summary"><strong>{rows.length} appointments</strong> · {count(rows, "confirmed")} confirmed · {count(rows, "requested")} pending</p>
+                <div className="admin-day-summary">
+                  <strong>{rows.length} {rows.length === 1 ? "appointment" : "appointments"}</strong>
+                  <span>{count(rows, "confirmed")} confirmed</span>
+                  <span>{count(rows, "requested")} pending</span>
+                </div>
                 {renderAppointments(rows, true)}
               </> : (
                 <div className="admin-technicians">

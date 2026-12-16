@@ -1,44 +1,120 @@
-.admin-page { min-height: 100vh; background: var(--ivory); padding: clamp(1rem, 5vw, 4rem); }
-.admin-header, .admin-panel { max-width: 66rem; margin: 0 auto; }
-.admin-header h1 { font-size: clamp(2.3rem, 6vw, 4.1rem); margin: .65rem 0; }
-.admin-panel { background: #fffdf9; border: 1px solid var(--line); padding: clamp(1rem, 4vw, 2rem); }
-.admin-panel h2 { font-size: 1.65rem; margin-bottom: .85rem; }
-.admin-login { max-width: 28rem; display: grid; gap: .9rem; justify-items: start; }
+.admin-page {
+  min-height: 100vh;
+  background: var(--ivory);
+  padding: clamp(1.5rem, 5vw, 4rem) clamp(.85rem, 4vw, 3rem) 4rem;
+  --admin-muted: #655b62;
+  --admin-surface: #fffdf9;
+}
+.admin-header, .admin-panel { max-width: 72rem; margin-inline: auto; }
+.admin-header { margin-bottom: clamp(1.3rem, 3vw, 2rem); }
+.admin-header h1 { font-size: clamp(2.45rem, 5vw, 4.2rem); line-height: 1.04; margin: .65rem 0; }
+.admin-header p { margin: 0; line-height: 1.5; color: var(--admin-muted); }
+.admin-panel {
+  background: var(--admin-surface);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  padding: clamp(1rem, 3vw, 2rem);
+  box-shadow: 0 .6rem 2rem #301d390a;
+}
+.admin-panel h2 { font-size: 1.75rem; margin: 0; }
+.admin-panel h3 { margin: 0; line-height: 1.2; }
+.admin-banner { margin: 0 0 1.4rem; padding: .8rem 1rem; border-radius: .7rem; line-height: 1.5; overflow-wrap: anywhere; }
+.admin-login { max-width: 28rem; display: grid; gap: 1rem; justify-items: start; }
 .admin-login .field { width: 100%; }
-.admin-actions, .admin-booking, .admin-booking-actions { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
-.admin-actions button + button { margin-left: .5rem; }
-.admin-list { padding: 0; list-style: none; }
-.admin-booking { border-top: 1px solid var(--line); padding: 1rem 0; }
-.admin-booking p { margin: .35rem 0 0; overflow-wrap: anywhere; }
-.admin-status { padding: .3em .65em; border-radius: 1rem; background: #f8ecce; text-transform: capitalize; font-size: .85rem; }
-.admin-status[data-status="confirmed"] { background: #edf4eb; color: #2f5a2a; }
-.admin-page button:disabled { opacity: .6; cursor: wait; }
-.admin-toolbar, .admin-date-controls, .admin-calendar-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
-.admin-toolbar { margin: 1rem 0; padding: .85rem 0; border-block: 1px solid var(--line); }
-.admin-switch { display: inline-flex; background: var(--ivory); border: 1px solid var(--line); padding: .2rem; gap: .2rem; }
-.admin-switch button, .admin-date-controls button, .admin-plain, .admin-slots button { border: 1px solid transparent; padding: .5rem .65rem; background: transparent; color: var(--ink); cursor: pointer; }
-.admin-switch button[aria-pressed="true"] { background: var(--wine); color: #fff; }
-.admin-date-controls input, .admin-date-controls button, .admin-slots button { background: #fff; border: 1px solid var(--line); padding: .5rem .65rem; }
-.admin-actions > div { display: flex; gap: .45rem; flex-wrap: wrap; }
-.admin-actions button + button { margin-left: 0; }
+.admin-actions, .admin-toolbar, .admin-calendar-heading {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+}
+.admin-actions > div, .admin-booking-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.admin-desk-heading { margin-bottom: 1.4rem; }
+.admin-toolbar {
+  margin: 0 0 1.5rem;
+  padding: .7rem;
+  background: #f6f0eb;
+  border-radius: .8rem;
+}
+.admin-calendar-heading { margin-bottom: 1rem; }
+.admin-date-controls { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; min-width: 0; }
+.admin-date-controls input { width: 9.25rem; min-width: 0; }
+.admin-panel .button, .admin-plain, .admin-date-controls button, .admin-date-controls input, .admin-slots button {
+  min-height: 2.65rem;
+  padding: .55rem .8rem;
+  border: 1px solid transparent;
+  border-radius: .55rem;
+  font: 600 .875rem/1.15 Arial, Helvetica, sans-serif;
+  letter-spacing: normal;
+}
+.admin-panel .button-light, .admin-date-controls input, .admin-date-controls button, .admin-slots button {
+  color: var(--plum); background: #fff; border-color: var(--line);
+}
+.admin-panel .button-light:hover, .admin-date-controls button:hover, .admin-slots button:hover { background: var(--ivory); }
+.admin-plain { background: transparent; color: var(--admin-muted); cursor: pointer; }
+.admin-plain:hover { background: #f6f0eb; color: var(--ink); }
+.admin-cancel:hover { color: #8f2f28; background: #fff0ef; }
+.admin-page button:disabled { opacity: .6; cursor: not-allowed; }
+.admin-page :is(button, input, select, a):focus-visible { outline: 2px solid var(--wine); outline-offset: 2px; }
+.admin-switch { display: inline-flex; gap: .2rem; padding: .2rem; border-radius: .65rem; background: #eee5df; }
+.admin-switch button {
+  border: 0; border-radius: .48rem; padding: .5rem .68rem; min-height: 2.25rem;
+  background: transparent; color: var(--ink); cursor: pointer; font: 600 .875rem/1.2 Arial, Helvetica, sans-serif;
+}
+.admin-switch button[aria-pressed="true"] { background: #fff; color: var(--wine); box-shadow: 0 1px 4px #301d3920; }
 .admin-service { max-width: 26rem; margin: 0 0 1rem; }
-.admin-week { display: grid; gap: .5rem; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: .75rem 0 1rem; }
-.admin-week button { display: grid; text-align: left; align-content: start; gap: .4rem; min-height: 6rem; padding: .65rem; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
-.admin-week button[aria-pressed="true"] { background: #f5e8ee; border-color: var(--wine); }
-.admin-calendar-heading h3, .admin-phone h3 { margin: 0; }
-.admin-day-summary { margin-top: 1rem; }
-.admin-muted { color: #655b62; font-size: .9rem; }
-.admin-technicians { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
-.admin-tech-card, .admin-phone { border: 1px solid var(--line); padding: 1rem; background: #fff; min-width: 0; }
-.admin-tech-card h3 small { font: .85rem Arial, sans-serif; }
-.admin-slots { border-top: 1px solid var(--line); padding-top: .65rem; }
+.admin-panel .field { min-width: 0; }
+.admin-panel .field :is(input, select) { min-width: 0; border-radius: .55rem; }
+.admin-week {
+  display: grid; gap: .65rem; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-bottom: 1.65rem;
+}
+.admin-week button {
+  display: grid; text-align: left; align-content: center; gap: .3rem; min-width: 0;
+  padding: .7rem .75rem; min-height: 5.4rem; border: 1px solid var(--line); border-radius: .65rem;
+  background: #fff; color: var(--ink); cursor: pointer;
+}
+.admin-week button:hover { background: #faf4f4; }
+.admin-week button[aria-pressed="true"] { background: #f5e8ee; border-color: var(--wine); box-shadow: inset 0 0 0 1px var(--wine); }
+.admin-week-day { color: var(--admin-muted); font-size: .75rem; font-weight: 700; }
+.admin-week-date { font: 600 1.4rem/1 Georgia, serif; }
+.admin-week small { color: var(--admin-muted); font-size: .75rem; }
+.admin-day-summary {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .45rem .75rem;
+  margin: 0 0 .65rem; color: var(--admin-muted); font-size: .875rem;
+}
+.admin-day-summary strong { color: var(--ink); font-size: 1rem; }
+.admin-day-summary span { background: #f6f0eb; border-radius: .8rem; padding: .25rem .55rem; }
+.admin-list { display: grid; gap: .55rem; margin: 0; padding: 0; list-style: none; }
+.admin-booking {
+  display: flex; align-items: center; justify-content: space-between; gap: .65rem 1.25rem; flex-wrap: wrap;
+  padding: .85rem 1rem; border: 1px solid var(--line); border-radius: .75rem; background: #fff;
+}
+.admin-booking-details { min-width: 0; flex: 1 1 15rem; overflow-wrap: anywhere; }
+.admin-booking-title { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem .65rem; }
+.admin-booking-time { font-size: .875rem; color: var(--wine); font-weight: 700; white-space: nowrap; }
+.admin-booking p { margin: .4rem 0 .25rem; color: var(--admin-muted); font-size: .875rem; }
+.admin-booking-details > small { color: var(--admin-muted); font-size: .72rem; }
+.admin-status {
+  padding: .28em .6em; border-radius: 1rem; background: #f8ecce;
+  text-transform: capitalize; font-size: .75rem; line-height: 1.2;
+}
+.admin-status[data-status="confirmed"] { background: #edf4eb; color: #2f5a2a; }
+.admin-muted { color: var(--admin-muted); font-size: .9rem; }
+.admin-technicians { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.admin-tech-card, .admin-phone {
+  border: 1px solid var(--line); border-radius: .8rem; padding: 1rem; background: #faf6f2; min-width: 0;
+}
+.admin-tech-card h3 { margin-bottom: .75rem; }
+.admin-tech-card h3 small { font: .85rem Arial, sans-serif; color: var(--admin-muted); }
+.admin-slots { margin-top: .85rem; border-top: 1px solid var(--line); padding-top: .75rem; }
 .admin-slots strong { display: block; margin-bottom: .45rem; }
 .admin-slots button { margin: 0 .35rem .35rem 0; color: var(--wine); }
-.admin-phone { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; margin-bottom: 1rem; }
+.admin-phone { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.4rem; }
 .admin-phone .admin-actions, .admin-phone .full, .admin-phone > .button { grid-column: 1 / -1; }
-@media (max-width: 850px) { .admin-week { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@media (max-width: 560px) {
+.admin-phone p { margin: 0; line-height: 1.45; overflow-wrap: anywhere; }
+.admin-phone > .button { justify-self: start; }
+@media (max-width: 760px) {
+  .admin-week { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .admin-technicians { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 420px) {
   .admin-week { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .admin-week button { min-height: 4.5rem; }
-  .admin-technicians, .admin-phone { grid-template-columns: minmax(0, 1fr); }
+  .admin-phone { grid-template-columns: minmax(0, 1fr); }
+  .admin-booking { padding: .75rem; }
 }
