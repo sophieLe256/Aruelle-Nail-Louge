@@ -40,9 +40,10 @@ Bookings still save if the email is disabled, rejected, or times out; the succes
 
 ### Using the booking desk
 
-- **Calendar** shows day/week totals for requested and confirmed appointments; select a day to see its bookings in time order.
+- **Calendar** shows day/week totals; select a day to see its bookings in time order and their current visit statuses.
 - **By technician** groups that day’s appointments by staff member. Choose a service to see eligible start times; unassigned bookings reserve capacity without appearing under a named technician. The open starts are choices, not the number of additional appointments you can book simultaneously.
 - **Phone booking** saves a confirmed appointment with a technician and a phone number. An email is optional; in preview, only the configured Resend test inbox can receive a confirmation. If no email is sent, give the guest the appointment time and its reference over the phone.
 - **Reschedule** moves an upcoming appointment without changing its technician, reference, or confirmation status. **Cancel** removes it from the active calendar and releases its time. Staff and guest changes attempt an email after saving, only to the configured Resend preview test inbox. A failed or skipped email does not undo the change. The original guest manage link is unchanged. There are no automatic retries.
+- On the appointment day, staff can move a confirmed visit through **Check in → Start service → Complete**. A confirmed visit can be marked **No-show** once its original start time has arrived. Completed and no-show visits remain visible in the calendar. These actions do not send email.
 
 [Cloudflare's GitHub Actions guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) · [D1 migration commands](https://developers.cloudflare.com/workers/wrangler/commands/d1/).

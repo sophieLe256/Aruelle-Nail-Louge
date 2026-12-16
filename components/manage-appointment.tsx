@@ -1,5 +1,7 @@
 "use client";
 
+import { appointmentStatusLabel } from "@/lib/appointment-status";
+
 import { FormEvent, useEffect, useState } from "react";
 
 type Appointment = {
@@ -96,7 +98,7 @@ export function ManageAppointment({ code, token }: { code: string; token: string
     <form className="form" onSubmit={submit}>
       <div className="success">
         <strong>Hi {appointment.firstName}.</strong><br />
-        Reference <b>{appointment.confirmationCode}</b> · Status: <b>{appointment.status}</b>
+        Reference <b>{appointment.confirmationCode}</b> · Status: <b>{appointmentStatusLabel(appointment.status)}</b>
       </div>
       {error && <div className="error">{error}</div>}
       <div className="field full"><label>Service</label><input value={appointment.service} disabled /></div>

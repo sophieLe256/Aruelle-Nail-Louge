@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { nextAppointmentStatus } from "../lib/appointment-status.ts";
 import {
   checkAdminSession, isSameOriginAdminRequest, issueAdminSession, matchesAdminKey, serializeAdminCookie,
 } from "../lib/admin-session.ts";
@@ -29,4 +30,17 @@ test("mutations reject absent and cross-origin requests", () => {
   assert.equal(isSameOriginAdminRequest(new Request(url)), false);
   assert.equal(isSameOriginAdminRequest(new Request(url, { headers: { origin: "https://other.example.com" } })), false);
   assert.equal(isSameOriginAdminRequest(new Request(url, { headers: { origin: "https://preview.example.com" } })), true);
+});
+test("staff visit actions enforce ordering and timing", () => {
+  const today = { appointmentToday: true, slotStarted: false };
+  assert.equal(nextAppointmentStatus("requested", "check-in", today), null);
+  assert.equal(nextAppointmentStatus("confirmed", "check-in", { ...today, appointmentToday: false }), null);
+  assert.equal(nextAppointmentStatus("confirmed", "check-in", today), "checked-in");
+  assert.equal(nextAppointmentStatus("checked-in", "complete", today), null);
+  assert.equal(nextAppointmentStatus("checked-in", "start-service", today), "in-service");
+  assert.equal(nextAppointmentStatus("in-service", "complete", today), "completed");
+  assert.equal(nextAppointmentStatus("completed", "complete", today), null);
+  assert.equal(nextAppointmentStatus("confirmed", "no-show", today), null);
+  assert.equal(nextAppointmentStatus("confirmed", "no-show", { ...today, slotStarted: true }), "no-show");
+  assert.equal(nextAppointmentStatus("checked-in", "no-show", { ...today, slotStarted: true }), null);
 });
