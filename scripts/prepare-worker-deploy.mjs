@@ -30,8 +30,12 @@ if (mode === "local" && /^[0-9a-f]{64}$/.test(process.env.AURELLE_ADMIN_KEY ?? "
   config.vars.AURELLE_ADMIN_KEY = process.env.AURELLE_ADMIN_KEY;
 }
 delete config.vars.AURELLE_BOOKING_EMAIL_ORIGIN;
+delete config.vars.AURELLE_REMINDERS_ENABLED;
+config.triggers = { ...config.triggers, crons: [] };
 if (mode === "remote" && process.env.AURELLE_DEPLOY_TARGET === "preview") {
   config.vars.AURELLE_BOOKING_EMAIL_ORIGIN = new URL(process.env.AURELLE_BASE_URL).origin;
+  config.vars.AURELLE_REMINDERS_ENABLED = "true";
+  config.triggers.crons = ["*/15 * * * *"];
 }
 config.d1_databases = [{ binding: "DB", database_name, database_id, migrations_dir: "../../drizzle" }];
 writeFileSync(path.join(root, "wrangler.deploy.json"), JSON.stringify(config, null, 2) + "\n");

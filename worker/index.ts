@@ -1,8 +1,17 @@
 import handler from "vinext/server/fetch-handler";
 import { runWithConnectorBinding } from "../lib/connector-context";
 import type { ConnectorBinding } from "../lib/connector-contract.mjs";
+import { sendBookingReminder, type PreviewEmailConfig } from "../lib/booking-email";
+import { runBookingReminders } from "../lib/booking-reminders";
 
 const worker = {
+  async scheduled(_controller: ScheduledController, env: Cloudflare.Env) {
+    const config = env as Cloudflare.Env & PreviewEmailConfig & { AURELLE_REMINDERS_ENABLED?: string };
+    if (config.AURELLE_REMINDERS_ENABLED !== "true" || !config.DB || !config.AURELLE_BOOKING_EMAIL_ORIGIN ||
+        !config.RESEND_API_KEY || !config.BOOKING_EMAIL_TEST_RECIPIENT?.trim()) return;
+    await runBookingReminders(config.DB, Date.now(), config.BOOKING_EMAIL_TEST_RECIPIENT,
+      (booking) => sendBookingReminder(config, booking));
+  },
   fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
     let binding = ctx.props?.CONNECTORS;
     // Local preview emulates the same request-scoped capability. This branch and

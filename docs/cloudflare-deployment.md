@@ -46,4 +46,10 @@ Bookings still save if the email is disabled, rejected, or times out; the succes
 - **Reschedule** moves an upcoming appointment without changing its technician, reference, or confirmation status. **Cancel** removes it from the active calendar and releases its time. Staff and guest changes attempt an email after saving, only to the configured Resend preview test inbox. A failed or skipped email does not undo the change. The original guest manage link is unchanged. There are no automatic retries.
 - On the appointment day, staff can move a confirmed visit through **Check in → Start service → Complete**. A confirmed visit can be marked **No-show** once its original start time has arrived. Completed and no-show visits remain visible in the calendar. These actions do not send email.
 
+### Preview appointment reminders
+
+The preview deployment installs a Worker Cron Trigger every 15 minutes. It only sends to the configured Resend test inbox, for confirmed visits 23–24 hours away in the salon's Chicago time zone. A failed attempt can be retried within that window; provider acceptance is recorded in D1 per appointment date and time. Cancelled or moved slots are re-checked before sending. An email already handed to the provider cannot be recalled.
+
+After the preview deploy, create a confirmed test appointment with the configured test email approximately 24 hours in advance. Look for **Appointment reminder** in the test inbox and Resend Logs. Cancel or move separate test visits before they reach the window to check that their old slots don't send. Production and local deploy configurations don't install the reminder cron.
+
 [Cloudflare's GitHub Actions guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) · [D1 migration commands](https://developers.cloudflare.com/workers/wrangler/commands/d1/).
