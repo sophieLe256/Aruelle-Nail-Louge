@@ -43,8 +43,8 @@ jobs:
       - name: Type-check
         run: npm run typecheck
 
-      - name: Test admin sessions and booking emails
-        run: node --experimental-strip-types --test scripts/test-admin-session.mjs scripts/test-booking-email.mjs
+      - name: Test admin sessions, booking emails, and reminders
+        run: node --experimental-strip-types --test scripts/test-admin-session.mjs scripts/test-booking-email.mjs scripts/test-booking-reminders.mjs
 
       - name: Production build
         run: npm run build

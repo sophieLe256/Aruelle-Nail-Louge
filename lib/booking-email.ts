@@ -4,6 +4,24 @@ export type PreviewEmailConfig = {
   RESEND_API_KEY?: string;
 };
 
+export function sendBookingReminder(
+  config: PreviewEmailConfig,
+  booking: Pick<BookingReceipt, "confirmationCode" | "email" | "service" | "appointmentDate" | "appointmentTime">,
+  send = fetch,
+) {
+  const { confirmationCode, appointmentDate, appointmentTime, service } = booking;
+  return deliverPreviewEmail(config, booking.email, `booking-reminder/${confirmationCode}/${appointmentDate}/${appointmentTime}`, {
+    subject: `Appointment reminder — ${confirmationCode}`,
+    text: [
+      "A reminder from Aurelle Nail Lounge: your appointment is confirmed.",
+      `${appointmentDate} at ${appointmentTime} (salon local time)`,
+      `Service: ${service}`,
+      `Reference: ${confirmationCode}`,
+      "If your plans change, use your original private booking link or contact the salon.",
+    ].join("\n"),
+  }, send);
+}
+
 type BookingReceipt = {
   email: string;
   confirmationCode: string;
