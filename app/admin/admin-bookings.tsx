@@ -72,6 +72,8 @@ export function AdminBookings() {
   const days = Array.from({ length: 7 }, (_, index) => addDays(week, index));
   const availabilityKey = `${day}|${service}|${reload}`;
   const slotData = availability?.key === availabilityKey ? availability : undefined;
+  const phoneOptions = Object.entries(slotData?.slots ?? {}).flatMap(([time, names]) =>
+    names.map((technician) => ({ time, technician })));
   const showSlots = Boolean(signedIn && service && (view === "technicians" || phoneOpen));
   const editKey = JSON.stringify([editing?.confirmationCode, editing?.updatedAt, editDate, reload]);
   const editData = editOptions?.key === editKey ? editOptions : undefined;
@@ -147,8 +149,9 @@ export function AdminBookings() {
       .then(async (response) => {
         const data = await response.json() as { availableTechniciansByTime?: Record<string, string[]>; error?: string };
         if (!response.ok) throw new Error(data.error ?? "Could not check availability.");
-        const slots = Object.fromEntries(Object.entries(data.availableTechniciansByTime ?? {})
-          .filter(([time]) => !hasSlotStarted(day, time)));
+        if (!data.availableTechniciansByTime) throw new Error("Could not check availability.");
+        const slots = Object.fromEntries(Object.entries(data.availableTechniciansByTime)
+          .filter(([time, names]) => names.length > 0 && !hasSlotStarted(day, time)));
         if (!controller.signal.aborted) setAvailability({ key: availabilityKey, slots });
       }).catch((error: unknown) => {
         if (!controller.signal.aborted) setAvailability({ key: availabilityKey, slots: {},
@@ -395,22 +398,37 @@ export function AdminBookings() {
               {services.map((item) => <option key={item.title} value={serviceLabel(item)}>{item.title} · {item.time}</option>)}
             </select>
           </label>}
-          {showSlots && !slotData && <p className="admin-muted" role="status">Checking availability…</p>}
-          {slotData?.error && showSlots && <p className="admin-muted" role="status">{slotData.error}</p>}
+          {!phoneOpen && showSlots && !slotData && <p className="admin-muted" role="status">Checking availability…</p>}
+          {!phoneOpen && slotData?.error && showSlots && <p className="admin-muted" role="status">{slotData.error}</p>}
           {phoneOpen && <form ref={phoneForm} tabIndex={-1} aria-label="Phone booking" className="admin-phone" onSubmit={savePhone}>
             <div className="admin-actions"><h3>Phone booking</h3>
               <button type="button" className="admin-plain" onClick={() => { setPhoneOpen(false); setChoice(null); }}>Close</button>
             </div>
-            <label className="field full">Available time and technician
-              <select required value={choice ? `${choice.time}|${choice.technician}` : ""} onChange={(event) => {
-                const [time, technician] = event.target.value.split("|");
-                setChoice(technician ? { time, technician } : null);
-              }}>
-                <option value="">Choose a time and technician</option>
-                {Object.entries(slotData?.slots ?? {}).flatMap(([time, names]) => names.map((name) =>
-                  <option key={`${time}|${name}`} value={`${time}|${name}`}>{time} · {name}</option>))}
-              </select>
-            </label>
+            <div className="full">
+              <p className="admin-muted">Booking date: {dateLabel(day, { weekday: "long", month: "long", day: "numeric" })}</p>
+              {!service ? <p role="status">Choose a service above to see available times and technicians.</p>
+                : !slotData ? <p role="status">Checking availability…</p>
+                : slotData.error ? <>
+                  <p role="status">Could not load availability. {slotData.error}</p>
+                  <button type="button" className="button button-small button-light" disabled={busy} onClick={() => {
+                    setChoice(null);
+                    refresh();
+                  }}>Try again</button>
+                </> : phoneOptions.length === 0 ? <>
+                  <p role="status">No available times for this service on this date.</p>
+                  <button type="button" className="button button-small button-light" disabled={busy}
+                    onClick={() => chooseDay(addDays(day, 1))}>Next day</button>
+                </> : <label className="field">Available time and technician
+                  <select required value={choice ? `${choice.time}|${choice.technician}` : ""} onChange={(event) => {
+                    const [time, technician] = event.target.value.split("|");
+                    setChoice(technician ? { time, technician } : null);
+                  }}>
+                    <option value="">Choose a time and technician</option>
+                    {phoneOptions.map(({ time, technician }) =>
+                      <option key={`${time}|${technician}`} value={`${time}|${technician}`}>{time} · {technician}</option>)}
+                  </select>
+                </label>}
+            </div>
             <label className="field">First name<input name="firstName" required maxLength={80} /></label>
             <label className="field">Last name<input name="lastName" required maxLength={80} /></label>
             <label className="field">Phone<input name="phone" type="tel" required maxLength={32} /></label>
